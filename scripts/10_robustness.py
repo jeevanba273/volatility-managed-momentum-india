@@ -306,6 +306,38 @@ def stock_value_weighted(data: dict, cfg: dict, schedule, reps: int) -> None:
     pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_value_weighted.parquet")
 
 
+def stock_construction(data: dict, cfg: dict, schedule, reps: int, fractions=(0.2, 0.4)) -> None:
+    """Tier F with winner and loser legs of other sizes (top and bottom 20% or 40% instead of 30%)."""
+    sc = cfg["stock_tiers"]
+    fac = pd.read_parquet(DERIVED / "price_factors.parquet")
+    fs = pd.Series(fac["factor"].to_numpy(), index=pd.MultiIndex.from_frame(fac[["symbol", "date"]]))
+    cash, fut = pd.read_parquet(DERIVED / "nse_cash_eq.parquet"), pd.read_parquet(DERIVED / "nse_stock_futures.parquet")
+    ban = pd.read_parquet(DERIVED / "nse_ban.parquet")
+    win = stock_window(cfg)
+    rows = []
+    for frac in fractions:
+        t = FT.build(cash, fut, fs, ban, data["factors"].RF, PL.hedge_market(data), sc["start"], sc["end"], frac,
+                     sc["min_signal_months"])
+        r, base = t["daily"]["F"].dropna(), t["monthly"]["F"]
+        W = light_weights(r, base, data["factors"].MF + data["factors"].RF, cfg, dm=False)
+        ret = PL.tier_returns("F", base, W, _from(cfg, win[0]), schedule, holdings=t["holdings"]["F"])
+        rows.append(RB.headline_metrics(ret, ["bsc_rv126"], win, reps).assign(leg_fraction=frac))
+        print("legs", frac, "done", flush=True)
+    pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_construction.parquet")
+
+
+def stock_cap1(cfg: dict, schedule, reps: int) -> None:
+    """Tier F with the headline rule capped at an exposure of 1, so the gross futures position never exceeds twice
+    the capital and margin stays within capital for margin rates up to 50%."""
+    st = load_stock_tiers(DERIVED / "stock_tiers")
+    W = pd.read_parquet(RES / "weights_F.parquet")[["unmanaged", "bsc_rv126"]]
+    W = W.assign(bsc_rv126=W["bsc_rv126"].clip(upper=1.0))
+    win = stock_window(cfg)
+    ret = PL.tier_returns("F", st["monthly"]["F"], W, _from(cfg, win[0]), schedule, holdings=st["holdings"]["F"])
+    tab = RB.headline_metrics(ret, ["bsc_rv126"], win, reps)
+    tab.assign(cap=1.0).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_cap1.parquet")
+
+
 def stock_margin(data: dict, cfg: dict, reps: int, margin: float = 0.25) -> None:
     """Tier F when margin equal to `margin` times the gross futures position (long plus short, so twice the
     exposure) sits in cash that earns nothing: each month's return loses the cash rate on that amount."""
@@ -383,6 +415,8 @@ def main(reps: int = 10000, only: set | None = None) -> None:
              ("stock tiers: spread stress", lambda: stock_cost_stress(cfg, schedule, reps)),
              ("stock tiers: value weights", lambda: stock_value_weighted(data, cfg, schedule, reps)),
              ("stock tiers: margin", lambda: stock_margin(data, cfg, reps)),
+             ("stock tiers: leg sizes", lambda: stock_construction(data, cfg, schedule, reps)),
+             ("stock tiers: exposure cap 1", lambda: stock_cap1(cfg, schedule, reps)),
              ("first-run construction", lambda: first_run(data, cfg, schedule, reps))]
     for name, fn in steps:
         if only and name not in only:

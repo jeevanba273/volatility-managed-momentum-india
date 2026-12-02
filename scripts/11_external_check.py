@@ -113,6 +113,14 @@ def main() -> None:
             "sharpe_bsc": sr(b), "sharpe_unmanaged": sr(u), "sr_diff_boot_p": T.sharpe_diff_boot(b, u, reps=10000, seed=0),
             "max_abs_monthly_effect": float(eff.abs().max()), "stock_months_changed": int(delta.fillna(0.0).ne(0.0)
                                                                                          .where(held[symbols]).sum().sum())}
+    # The futures returns that tier F earns against the same stocks' adjusted cash returns: they should differ only
+    # by the cost of carry (about the cash rate less the dividend yield) and the change in the basis.
+    fut_ret = pd.read_parquet(DERIVED / "stock_tiers" / "stock_returns_F.parquet").reindex(index=held.index,
+                                                                                           columns=symbols)
+    fc = X.compare(fut_ret, ours, held[symbols], big=0.02)
+    out["futures_vs_cash"] = {k: v for k, v in fc.items() if k != "mismatches"}
+    out["futures_vs_cash"]["median_diff"] = float((fut_ret - ours).where(held[symbols]).stack().median())
+    out["futures_vs_cash"]["share_within_2pct"] = out["futures_vs_cash"].pop("share_within_5pct")
     # The two high-low spread estimators on the near-month futures of the stocks held, measured in the formation
     # month as in the cost stress: Corwin-Schultz and Abdi-Ranaldo, median half-spread over held stock-months.
     fut = pd.read_parquet(DERIVED / "nse_stock_futures.parquet")

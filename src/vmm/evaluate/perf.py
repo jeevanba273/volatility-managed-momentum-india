@@ -60,6 +60,18 @@ def forecast_terciles(r: pd.Series, var_fc: pd.Series, periods: int = 12) -> pd.
     return out
 
 
+def high_third_regression(r: pd.Series, var_fc: pd.Series, lags: int = 6, periods: int = 12) -> dict:
+    """Regression of monthly returns on an indicator of the third of months with the highest variance forecast,
+    with Newey-West errors: the annualised difference in mean return between those months and the rest."""
+    import statsmodels.api as sm
+
+    D = pd.concat([r.rename("r"), var_fc.rename("v")], axis=1).dropna()
+    third = pd.qcut(D["v"].rank(method="first"), 3, labels=[1, 2, 3]).astype(int)
+    x = sm.add_constant((third == 3).astype(float).rename("high"))
+    res = sm.OLS(D["r"], x).fit(cov_type="HAC", cov_kwds={"maxlags": lags})
+    return {"diff_ann": float(periods * res.params["high"]), "t": float(res.tvalues["high"]), "n": int(len(D))}
+
+
 def ce_gain_optimal_ci(x_m: pd.Series, x_u: pd.Series, gamma: float = 5.0, periods: int = 12, block: int = 6,
                        reps: int = 10000, seed: int = 0, level: float = 0.90) -> tuple[float, float]:
     """Percentile circular block bootstrap interval for ce_gain_optimal (months resampled jointly)."""

@@ -30,8 +30,15 @@ def _extra(s):
     if s != "unmanaged":
         d |= {"ce_opt": 0.007, "ce_opt_lo": -0.011, "ce_opt_hi": 0.032, "p_basic": 0.008,
               "p_vs_unmanaged": 0.123 if s == "cowy" else 0.037, "alpha_vs_unmanaged": 0.103 if s == "cowy" else 0.042,
-              "t_alpha_vs_unmanaged": 2.123 if s == "cowy" else 2.517}
+              "t_alpha_vs_unmanaged": 2.123 if s == "cowy" else 2.517, "p_one_sided": 0.005,
+              "tails": _tails_fixture()}
     return d
+
+
+def _tails_fixture():
+    return {"cvar5": {"diff": 0.071, "ci": [0.023, 0.125], "share_positive": 0.99},
+            "worst": {"diff": 0.281, "ci": [0.044, 0.281], "share_positive": 0.98},
+            "mdd": {"diff": 0.295, "ci": [0.067, 0.413], "share_positive": 0.97}}
 
 
 @pytest.fixture
@@ -111,6 +118,8 @@ def res():
                                  breakeven=[np.inf, np.nan, np.inf, np.nan]),
         "stock_value_weighted": _hm(rng, ["bsc_rv126", "cowy"] * 2, weighting=["traded value"] * 2 + ["equal"] * 2),
         "stock_margin": _hm(rng, ["bsc_rv126", "cowy"], margin=0.25),
+        "stock_construction": _hm(rng, ["bsc_rv126", "bsc_rv126"], leg_fraction=[0.2, 0.4]),
+        "stock_cap1": _hm(rng, ["bsc_rv126"], cap=1.0),
         "first_run": _hm(rng, ["bsc_rv126", "dm_rt", "cowy"], construction="daily rebalanced"),
         "drift": {k: {"corr_daily": 0.9986, "corr_monthly": 0.999, "mean_diff_ann": 0.001, "te_ann": 0.01,
                       "n_days": 7900, "start": "1993-10-01", "end": "2025-09-30"} for k in ("WML", "MF", "SMB", "HML")},
@@ -130,7 +139,10 @@ def res():
                 columns=["F", "winners", "losers", "w_bsc", "unmanaged", "bsc_rv126", "cowy"]),
             "option_regressions_futures": opt.rename(index={"wml": "F"}),
             "inference_extra": {t: {s: _extra(s) for s in ("unmanaged", "static_matched", "bsc_rv126", "dm_rt", "cowy")}
-                                for t in TIERS},
+                                | {"bsc_vs_constant_tails": _tails_fixture()} for t in TIERS},
+            "mechanism": {t: {k: {"diff_ann": -0.299, "t": -2.18, "n": 204} for k in
+                              ("long_short", "long_short_without_2009", "winners", "winners_without_2009", "losers",
+                               "losers_without_2009")} for t in TIERS},
             "terciles": pd.DataFrame([{"tier": t, "tercile": k, "forecast_vol_ann": 0.1 * k, "mean_ann": 0.2 - 0.1 * k,
                                        "vol_ann": 0.1 * k, "n": 68, "sharpe": (0.2 - 0.1 * k) / (0.1 * k)}
                                       for t in TIERS for k in (1, 2, 3)])}
@@ -331,10 +343,17 @@ def test_headline_reports_ce_gain_at_optimal_leverage_and_no_significance_stars(
     assert r"$\Delta$CE$^{*}$" in tex and "$^{**}$" not in tex.split(r"\midrule")[1].split(r"\bottomrule")[0]
 
 
+def test_headline_shows_the_one_sided_p_value_and_no_alpha(res):
+    tex = PT.headline(res)
+    assert "$p_1$" in tex and r"$\alpha$" not in tex.split(r"\midrule")[0]
+    assert "0.005" in _row_of(tex, "Barroso--Santa-Clara")
+
+
 def test_combination_is_tested_against_the_unmanaged_series_like_every_rule(res):
     for tex in (PT.headline(res), PT.family(res, "F", "family_futures")):
         row = _row_of(tex, "Cederburg et al.", after="Tier F" if "Headline" in tex else None)
-        assert "0.123" in row and "10.3" in row
+        assert "0.123" in row
+    assert "10.3" in _row_of(PT.family(res, "F", "family_futures"), "Cederburg et al.")
 
 
 def test_inference_table_reports_the_managed_sharpe_ratio_and_the_basic_bootstrap(res):
@@ -372,3 +391,43 @@ def test_rob_stock_shows_both_spread_estimators(res):
     assert sum(1 for l in tex.splitlines() if "statutory + AR (0.60)" in l) == 2
     assert sum(1 for l in tex.splitlines() if "statutory + CS (0.40)" in l) == 2
     assert "close to zero" not in tex
+
+
+def test_rob_stock_shows_leg_sizes_and_the_exposure_cap(res):
+    tex = PT.rob_stock(res)
+    assert sum(1 for l in tex.splitlines() if "legs of 20\\%" in l or "legs of 40\\%" in l) == 2
+    assert sum(1 for l in tex.splitlines() if l.startswith("Tier F &") and "exposure capped at 1" in l) == 1
+
+
+def test_tails_table_reports_intervals_for_each_long_short_tier(res):
+    tex = PT.tails(res)
+    body = tex.split(r"\midrule")[1].split(r"\bottomrule")[0]
+    rows = [l for l in body.splitlines() if l.startswith("Tier")]
+    # two stacked panels (against the unmanaged series, against the constant exposure), one row per tier in each
+    assert len(rows) == 2 * len(TIERS) and "[2.3, 12.5]" in rows[0] and "[2.3, 12.5]" in rows[len(TIERS)]
+    assert "Against the constant exposure" in body and r"\begin{tabular}{lrrrrrr}" in tex
+
+
+def test_mechanism_table_reports_the_long_short_series_and_the_legs(res):
+    tex = PT.mechanism(res)
+    assert "Losers" in tex and "Winners" in tex and "$-$29.9" in tex and "($-$2.18)" in tex
+
+
+def _ncols(spec: str) -> int:
+    spec = re.sub(r"p\{[^}]*\}", "p", spec)
+    return sum(1 for ch in spec if ch in "lrcp")
+
+
+def test_no_table_spans_more_columns_than_it_has(res):
+    for name, tex in PT.build_all(res).items():
+        start = tex.index(r"\begin{tabular}{") + len(r"\begin{tabular}{")
+        depth, j = 1, start
+        while depth:
+            depth += {"{": 1, "}": -1}.get(tex[j], 0)
+            j += 1
+        n = _ncols(tex[start:j - 1])
+        spans = [int(k) for k in re.findall(r"\\multicolumn\{(\d+)\}", tex)]
+        assert all(s <= n for s in spans), (name, n, spans)
+        for line in tex.splitlines():
+            if line.endswith(r"\\") and "&" in line and "multicolumn" not in line:
+                assert line.count("&") <= n - 1, (name, line[:60])

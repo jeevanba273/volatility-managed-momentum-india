@@ -123,3 +123,48 @@ def test_forecast_terciles_sort_months_by_forecast_volatility():
     assert list(tab.index) == [1, 2, 3] and (tab["n"] == 80).all()
     assert tab["forecast_vol_ann"].is_monotonic_increasing and tab["vol_ann"].is_monotonic_increasing
     assert tab.loc[1, "sharpe"] > tab.loc[3, "sharpe"]
+
+
+def test_one_sided_bootstrap_p_matches_the_family_tests_single_rule_p():
+    bench, m = _family()
+    one = T.sharpe_diff_boot(m["good"], bench, reps=999, seed=1, alternative="greater")
+    fam = T.sharpe_family_test(bench, m[["good"]], reps=999, seed=1)["p_individual"]["good"]
+    assert one == pytest.approx(fam)
+    assert one <= T.sharpe_diff_boot(m["good"], bench, reps=999, seed=1)  # both can sit at the 1/(reps+1) floor
+
+
+def test_null_imposed_pair_has_equal_sharpe_ratios():
+    bench, m = _family()
+    a, b = T.impose_equal_sharpe(m["good"], bench)
+    assert a.mean() / a.std() == pytest.approx(b.mean() / b.std())
+    assert np.allclose(a - a.mean(), m["good"] - m["good"].mean())  # only the mean moves
+
+
+def test_size_study_rejects_about_as_often_as_the_nominal_level_under_the_null():
+    rng = np.random.default_rng(9)
+    u = pd.Series(rng.normal(0.01, 0.05, 240), index=IDX)
+    x = 0.8 * u + pd.Series(rng.normal(0.0, 0.02, 240), index=IDX)
+    out = T.size_study(x, u, outer=60, inner=199, seed=2)
+    for k in ("studentised", "basic", "one_sided"):
+        assert 0.0 <= out[k]["reject_10"] <= 0.30
+    for k in ("studentised", "basic"):  # two-sided rejections split by the sign of the estimated difference
+        assert out[k]["reject_05_up"] + out[k]["reject_05_down"] == pytest.approx(out[k]["reject_05"])
+
+
+def test_tail_difference_interval_brackets_the_estimate_and_signs_the_gain():
+    rng = np.random.default_rng(4)
+    u = pd.Series(rng.standard_t(3, 240) * 0.05, index=IDX)
+    x = 0.5 * u  # same timing, half the exposure: a smaller left tail
+    out = T.tail_difference(x, u, reps=499, seed=1)
+    for k in ("cvar5", "worst", "mdd"):
+        lo, hi = out[k]["ci"]
+        assert lo <= out[k]["diff"] <= hi
+    assert out["cvar5"]["diff"] > 0 and out["mdd"]["diff"] > 0  # managed minus unmanaged: less negative
+
+
+def test_high_third_regression_finds_lower_returns_in_volatile_months():
+    rng = np.random.default_rng(6)
+    fc = pd.Series(np.tile([0.001, 0.002, 0.009], 80), index=IDX)
+    r = pd.Series(np.where(fc > 0.005, -0.03, 0.02) + rng.normal(0, 0.01, 240), index=IDX)
+    out = PF.high_third_regression(r, fc)
+    assert out["diff_ann"] == pytest.approx(12 * (-0.03 - 0.02), abs=0.03) and out["t"] < -5

@@ -77,19 +77,102 @@ def resample_index(T: int, reps: int, block: int, method: str = "circular",
     return idx
 
 
-def sharpe_diff_boot(r1, r2, block: int = 6, reps: int = 10000, seed: int = 0, method: str = "circular") -> float:
+def _p_studentised(X: np.ndarray, idx: np.ndarray, L: int, alternative: str = "two-sided") -> float:
+    d0, se0 = _delta_se(X, L)
+    db, seb = _delta_se(X[idx], L)
+    if alternative == "greater":
+        hits = np.sum((db - d0) / seb >= d0 / se0)
+    else:
+        hits = np.sum(np.abs(db - d0) / seb >= abs(d0) / se0)
+    return float((hits + 1) / (len(idx) + 1))
+
+
+def sharpe_diff_boot(r1, r2, block: int = 6, reps: int = 10000, seed: int = 0, method: str = "circular",
+                     alternative: str = "two-sided") -> float:
     """Ledoit-Wolf (2008) studentised block bootstrap p-value for equal Sharpe ratios (circular blocks, or the
-    stationary bootstrap)."""
+    stationary bootstrap); alternative="greater" gives the one-sided p-value for r1 having the higher Sharpe ratio."""
     a, b = _aligned(r1, r2)
     if len(a) < 3 or np.array_equal(a, b):
         return 1.0
     X = np.column_stack([a, b])
-    T, L = len(a), nw_lags(len(a))
-    d0, se0 = _delta_se(X, L)
-    idx = resample_index(T, reps, block, method, np.random.default_rng(seed))
-    db, seb = _delta_se(X[idx], L)
-    stat = np.abs(db - d0) / seb
-    return float((np.sum(stat >= abs(d0) / se0) + 1) / (reps + 1))
+    idx = resample_index(len(a), reps, block, method, np.random.default_rng(seed))
+    return _p_studentised(X, idx, nw_lags(len(a)), alternative)
+
+
+def impose_equal_sharpe(r1, r2) -> tuple[pd.Series, pd.Series]:
+    """r1 shifted by a constant so that its Sharpe ratio equals r2's on their common months (the null of equal
+    Sharpe ratios imposed on the data, keeping every other feature of both series)."""
+    D = pd.concat([pd.Series(r1).rename("a"), pd.Series(r2).rename("b")], axis=1).dropna()
+    a, b = D["a"], D["b"]
+    return a - a.mean() + (b.mean() / b.std()) * a.std(), b
+
+
+def _p_basic(X: np.ndarray, idx: np.ndarray) -> float:
+    s = _sr(X)
+    d0 = float(s[0] - s[1])
+    sb = _sr(X[idx])
+    return float((np.sum(np.abs(sb[:, 0] - sb[:, 1] - d0) >= abs(d0)) + 1) / (len(idx) + 1))
+
+
+def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed: int = 0) -> dict:
+    """Size of the studentised (two- and one-sided) and basic bootstrap tests of equal Sharpe ratios for data like
+    these: the null is imposed with impose_equal_sharpe, pseudo-samples are drawn from the null pair with the
+    circular block bootstrap, and each test is run on each pseudo-sample with `inner` resamples. Returns the share
+    of pseudo-samples in which each test rejects at the 5% and 10% levels."""
+    a, b = impose_equal_sharpe(r1, r2)
+    X0 = np.column_stack([a.to_numpy(), b.to_numpy()])
+    T, L = len(X0), nw_lags(len(X0))
+    rng = np.random.default_rng(seed)
+    outer_idx = resample_index(T, outer, block, "circular", rng)
+    p = {"studentised": [], "basic": [], "one_sided": []}
+    sign = []
+    for o in range(outer):
+        Xo = X0[outer_idx[o]]
+        idx = resample_index(T, inner, block, "circular", rng)
+        d0, se0 = _delta_se(Xo, L)
+        db, seb = _delta_se(Xo[idx], L)
+        z = (db - d0) / seb
+        p["studentised"].append(float((np.sum(np.abs(z) >= abs(d0) / se0) + 1) / (inner + 1)))
+        p["one_sided"].append(float((np.sum(z >= d0 / se0) + 1) / (inner + 1)))
+        p["basic"].append(_p_basic(Xo, idx))
+        sign.append(np.sign(d0))
+    sign = np.array(sign)
+    out = {}
+    for k, v in p.items():
+        v = np.array(v)
+        out[k] = {"reject_05": float(np.mean(v <= 0.05)), "reject_10": float(np.mean(v <= 0.10))}
+        if k != "one_sided":  # two-sided rejections split by the sign of the estimated difference
+            out[k] |= {"reject_05_up": float(np.mean((v <= 0.05) & (sign > 0))),
+                       "reject_05_down": float(np.mean((v <= 0.05) & (sign <= 0)))}
+    return out | {"outer": outer, "inner": inner, "block": block}
+
+
+def _tails(M: np.ndarray) -> dict:
+    """Left-tail measures along the time axis (second to last): mean of the worst 5% of periods, the worst
+    period and the maximum drawdown of cumulative wealth (all negative numbers)."""
+    T = M.shape[-2]
+    k = max(1, int(np.ceil(0.05 * T)))
+    srt = np.sort(M, axis=-2)
+    w = np.cumprod(1.0 + M, axis=-2)
+    dd = w / np.maximum.accumulate(np.maximum(w, 1.0), axis=-2) - 1.0
+    return {"cvar5": srt[..., :k, :].mean(axis=-2), "worst": srt[..., 0, :], "mdd": dd.min(axis=-2)}
+
+
+def tail_difference(r1, r2, block: int = 6, reps: int = 10000, seed: int = 0, level: float = 0.90) -> dict:
+    """Managed (r1) minus unmanaged (r2) expected shortfall at 5%, worst month and maximum drawdown, with
+    percentile circular block bootstrap intervals (months resampled jointly). Positive means a smaller left tail."""
+    a, b = _aligned(r1, r2)
+    X = np.column_stack([a, b])
+    t0 = _tails(X)
+    idx = resample_index(len(a), reps, block, "circular", np.random.default_rng(seed))
+    tb = _tails(X[idx])
+    q = (1.0 - level) / 2.0
+    out = {}
+    for k in t0:
+        d = tb[k][:, 0] - tb[k][:, 1]
+        out[k] = {"diff": float(t0[k][0] - t0[k][1]), "ci": [float(np.quantile(d, q)), float(np.quantile(d, 1 - q))],
+                  "share_positive": float(np.mean(d > 0))}
+    return out
 
 
 def sharpe_family_test(bench: pd.Series, models: pd.DataFrame, block: int = 6, reps: int = 10000,

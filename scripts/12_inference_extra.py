@@ -3,7 +3,10 @@ interval and a test against zero; the certainty-equivalent gain at optimal lever
 studentised) bootstrap test of the Sharpe-ratio difference; every strategy, including the Cederburg et al.
 combination, against the unmanaged series on the same months; and returns sorted by the headline variance forecast.
 
-Outputs: results/eval/inference_extra.json, results/eval/terciles.parquet.
+Also: left-tail differences with intervals, one-sided tests, the size of the tests under an imposed null, and the
+mean return (of the long-short series and of each leg) in the most volatile third of months.
+
+Outputs: results/eval/inference_extra.json, terciles.parquet, mechanism.json, size_study.json.
 """
 from __future__ import annotations
 
@@ -15,6 +18,8 @@ import pandas as pd
 
 from vmm import pipeline as PL
 from vmm.config import load_config
+from vmm.data.iima import to_monthly
+from vmm.data.inputs import load_study_data
 from vmm.evaluate import perf as PF
 from vmm.evaluate import tests as T
 
@@ -40,14 +45,47 @@ def strategy_stats(win: pd.DataFrame, s: str, gamma: float, reps: int) -> dict:
         span = T.spanning_alpha(x, u)
         out |= {"ce_opt": PF.ce_gain_optimal(x, u, gamma), "ce_opt_lo": clo, "ce_opt_hi": chi,
                 "p_basic": T.sharpe_diff_basic_p(x, u, reps=reps), "p_vs_unmanaged": T.sharpe_diff_boot(x, u, reps=reps),
+                "p_one_sided": T.sharpe_diff_boot(x, u, reps=reps, alternative="greater"),
+                "tails": T.tail_difference(x, u, reps=reps),
                 "alpha_vs_unmanaged": span["alpha_ann"], "t_alpha_vs_unmanaged": span["t"]}
+    return out
+
+
+def leg_returns(tier: str, data: dict | None) -> pd.DataFrame | None:
+    """Monthly winner and loser leg returns (excess of cash) behind a tier's unmanaged long-short return."""
+    if tier == "tier1" and data is not None:
+        lg = PL.leg_returns_monthly(data)
+        rf = to_monthly(data["factors"].RF).reindex(lg.index)
+        return pd.DataFrame({"winners": 0.5 * (lg["WS"] + lg["WB"]) - rf, "losers": 0.5 * (lg["LS"] + lg["LB"]) - rf})
+    if tier == "F":
+        st = ROOT / "data" / "derived" / "stock_tiers"
+        w = pd.read_parquet(st / "weights_F.parquet")
+        r = pd.read_parquet(st / "stock_returns_F.parquet").reindex(index=w.index, columns=w.columns)
+        return pd.DataFrame({"winners": (w.clip(lower=0) * r).sum(axis=1, min_count=1),
+                             "losers": (-w.clip(upper=0) * r).sum(axis=1, min_count=1)})  # futures: already excess
+    return None
+
+
+def mechanism(tier: str, win: pd.DataFrame, fc: pd.Series, data: dict | None) -> dict:
+    """Mean return in the third of months with the highest variance forecast minus the rest (Newey-West), for the
+    unmanaged long-short return and, where available, for each leg; also without 2009."""
+    series = {"long_short": win["unmanaged|gross"]}
+    legs = leg_returns(tier, data)
+    if legs is not None:
+        series |= {k: legs[k].reindex(win.index) for k in legs}
+    out = {}
+    for k, s in series.items():
+        out[k] = PF.high_third_regression(s, fc.reindex(win.index))
+        keep = s.index.year != 2009
+        out[f"{k}_without_2009"] = PF.high_third_regression(s[keep], fc.reindex(win.index)[keep])
     return out
 
 
 def main(reps: int = 10000) -> None:
     cfg = load_config(ROOT / "configs" / "default.yaml")
     gamma = cfg["strategy"]["gamma"]
-    out, terc = {}, []
+    out, terc, mech, size = {}, [], {}, {}
+    data = load_study_data(cfg, ROOT)
     for tier in TIERS:
         path = RES / f"returns_{tier}.parquet"
         if not path.exists():
@@ -55,11 +93,20 @@ def main(reps: int = 10000) -> None:
         s0, s1 = tier_window(cfg, tier)
         win = PL.common_months(pd.read_parquet(path).loc[s0:s1])
         out[tier] = {s: strategy_stats(win, s, gamma, reps) for s in STRATEGIES if f"{s}|net" in win}
+        # Left tail of BSC against the constant exposure with the same average risk: timing, not lower exposure.
+        out[tier]["bsc_vs_constant_tails"] = T.tail_difference(win["bsc_rv126|net"], win["static_matched|net"], reps=reps)
         fc = pd.read_parquet(RES / f"forecasts_{tier}.parquet")["rv126"]
         tab = PF.forecast_terciles(win["unmanaged|gross"], fc.reindex(win.index))
         terc.append(tab.assign(tier=tier).rename_axis("tercile").reset_index())
-        print(tier, json.dumps({s: {k: round(v, 3) for k, v in d.items()} for s, d in out[tier].items()}))
+        mech[tier] = mechanism(tier, win, fc, data)
+        if tier in ("tier1", "F"):
+            size[tier] = T.size_study(win["bsc_rv126|net"], win["unmanaged|net"], outer=500, inner=999)
+            print(tier, "size", json.dumps(size[tier]))
+        print(tier, json.dumps({s: {k: round(v, 3) for k, v in d.items() if isinstance(v, float)}
+                                for s, d in out[tier].items()}))
     (RES / "eval" / "inference_extra.json").write_text(json.dumps(out, indent=2) + "\n")
+    (RES / "eval" / "mechanism.json").write_text(json.dumps(mech, indent=2) + "\n")
+    (RES / "eval" / "size_study.json").write_text(json.dumps(size, indent=2) + "\n")
     pd.concat(terc).to_parquet(RES / "eval" / "terciles.parquet")
 
 
