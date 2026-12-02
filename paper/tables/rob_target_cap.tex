@@ -1,0 +1,30 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Volatility target and leverage cap}\label{tab:rob_target_cap}
+\begin{threeparttable}
+\begin{tabular}{rrrrrrrrrr}
+\toprule
+Target & Cap & SR & SR unm. & $\Delta$CE & MDD & $p$(SR) & $N$ & Mean $w$ & Capped \\
+\midrule
+10 & 1.0 & 0.72 & 0.42 & 7.1 & $-$27.1 & 0.190 & 264 & 0.79 & 26 \\
+10 & 1.5 & 0.74 & 0.42 & 7.4 & $-$27.1 & 0.161 & 264 & 0.83 & 0 \\
+10 & 2.0 & 0.74 & 0.42 & 7.4 & $-$27.1 & 0.161 & 264 & 0.83 & 0 \\
+10 & $\infty$ & 0.74 & 0.42 & 7.4 & $-$27.1 & 0.161 & 264 & 0.83 & 0 \\
+12 & 1.0 & 0.69 & 0.42 & 6.6 & $-$31.9 & 0.233 & 264 & 0.87 & 50 \\
+12 & 1.5 & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.171 & 264 & 0.99 & 6 \\
+12 & 2.0 & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.167 & 264 & 0.99 & 0 \\
+12 & $\infty$ & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.167 & 264 & 0.99 & 0 \\
+15 & 1.0 & 0.60 & 0.42 & 5.0 & $-$38.7 & 0.321 & 264 & 0.94 & 69 \\
+15 & 1.5 & 0.71 & 0.42 & 6.2 & $-$38.7 & 0.203 & 264 & 1.18 & 26 \\
+15 & 2.0 & 0.73 & 0.42 & 6.4 & $-$38.7 & 0.176 & 264 & 1.24 & 3 \\
+15 & $\infty$ & 0.73 & 0.42 & 6.3 & $-$38.7 & 0.175 & 264 & 1.24 & 0 \\
+19 & 1.0 & 0.55 & 0.42 & 3.7 & $-$47.1 & 0.371 & 264 & 0.98 & 89 \\
+19 & 1.5 & 0.65 & 0.42 & 3.7 & $-$47.1 & 0.272 & 264 & 1.34 & 54 \\
+19 & 2.0 & 0.71 & 0.42 & 3.8 & $-$47.1 & 0.206 & 264 & 1.52 & 21 \\
+19 & $\infty$ & 0.72 & 0.42 & 3.8 & $-$47.1 & 0.186 & 264 & 1.57 & 0 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Barroso--Santa-Clara scaling with the 126-day forecast, tier 1, after costs, out of sample, for annual volatility targets (per cent) and leverage caps ($\infty$: no cap). Capped: share of months at the cap, per cent. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

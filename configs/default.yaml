@@ -1,0 +1,47 @@
+# Study configuration. Changing a value here changes every result that depends on it.
+
+data:
+  release: "2025-12"            # pinned IIMA release (primary)
+  drift_release: "2025-09"      # earlier release used for the drift check
+  base_url: "https://faculty.iima.ac.in/~iffm/Indian-Fama-French-Momentum/"
+  raw_dir: "data/raw"
+  survivorship_adjusted: true
+
+sample:
+  eval_start: "2004-01"         # first out-of-sample month (120-month burn-in)
+  eval_end: "2025-12"
+  replication_start: "1994-01"  # original-form replication period
+  vix_start: "2009-01"
+  eval_start_stock: "2009-01"   # stock-level tiers F, FL, FH: first evaluated month (trading starts 2003-01)
+
+strategy:
+  target_ann: 0.12              # annual volatility target (headline)
+  cap: 2.0                      # leverage cap (headline)
+  gamma: 5                      # risk aversion for certainty equivalents and the combination strategy
+  rf_spread_ann: 0.01           # financing spread over the risk-free rate on exposure above 1
+  rebalance: "monthly"
+
+# Monthly returns of the long-short tiers: "buy_and_hold" (each portfolio held for the month, winners minus
+# losers) or "daily_rebalanced" (compounded daily factor, as the IIMA library publishes it).
+monthly_returns: "buy_and_hold"
+
+costs:
+  scenario: "mid"               # headline cost scenario
+  base_turnover: 0.18           # one-way monthly turnover per momentum leg (scripts/04_turnover.py estimate: 0.180)
+  turnover_grid: [0.10, 0.18, 0.30, 0.50]
+  cost_scenarios:               # one-way cost per unit traded, decimal
+    tier1: {low: 0.0015, mid: 0.0030, high: 0.0050}
+    tier2: {low: 0.0005, mid: 0.0010, high: 0.0020}
+    tier3: {low: 0.0005, mid: 0.0010, high: 0.0020}
+    tierF: {low: 0.0005, mid: 0.0010, high: 0.0020}   # single-stock futures, F&O universe (outright trades)
+  hedge_cost: 0.0002
+  roll_cost: {low: 0.0001, mid: 0.0002, high: 0.0005}   # per unit of futures notional rolled each month
+  combine: "max"                # "max": scenario cost floored by statutory charges; "add": scenario + statutory
+
+stock_tiers:                    # vmm.futures_tier, built by scripts/06_build_nse_panel.py
+  start: "2003-01"              # first holding month (signal from 2001-12 cash prices)
+  end: "2025-12"
+  leg_fraction: 0.30            # top and bottom 30% of the futures universe
+  min_signal_months: 10         # of the 11 months t-12..t-2
+
+seed: 0

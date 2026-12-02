@@ -1,0 +1,30 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Rebalancing frequency and refitting}\label{tab:rob_rebalance_refit}
+\begin{threeparttable}
+\begin{tabular}{llrrrrrr}
+\toprule
+Strategy & Variant & SR & SR unm. & $\Delta$CE & MDD & $p$(SR) & $N$ \\
+\midrule
+\multicolumn{8}{l}{\emph{Rebalancing of the exposure}} \\
+RV, 126 days & monthly & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.167 & 264 \\
+Daniel--Moskowitz dynamic & monthly & 0.87 & 0.42 & 8.9 & $-$25.7 & 0.224 & 264 \\
+Cederburg et al.\ combination & monthly & 0.90 & 0.42 & 10.0 & $-$30.3 & 0.244 & 264 \\
+HAR & monthly & 0.70 & 0.42 & 6.9 & $-$32.3 & 0.135 & 264 \\
+RV, 126 days & quarterly & 0.69 & 0.42 & 6.4 & $-$40.5 & 0.196 & 264 \\
+Daniel--Moskowitz dynamic & quarterly & 0.88 & 0.42 & 9.4 & $-$25.7 & 0.222 & 264 \\
+Cederburg et al.\ combination & quarterly & 0.81 & 0.42 & 8.2 & $-$30.1 & 0.269 & 264 \\
+HAR & quarterly & 0.71 & 0.42 & 6.9 & $-$43.7 & 0.063 & 264 \\
+\multicolumn{8}{l}{\emph{Refitting of forecast parameters}} \\
+GJR-GARCH(1,1) & annual & 0.63 & 0.42 & 5.8 & $-$33.8 & 0.216 & 264 \\
+HAR & annual & 0.70 & 0.42 & 6.9 & $-$32.3 & 0.135 & 264 \\
+Semivariance HAR & annual & 0.70 & 0.42 & 6.8 & $-$33.9 & 0.089 & 264 \\
+GJR-GARCH(1,1) & monthly & 0.63 & 0.42 & 5.8 & $-$33.9 & 0.215 & 264 \\
+HAR & monthly & 0.70 & 0.42 & 6.9 & $-$32.3 & 0.136 & 264 \\
+Semivariance HAR & monthly & 0.70 & 0.42 & 6.9 & $-$33.7 & 0.089 & 264 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Tier 1, after costs, out of sample. Quarterly: exposure set in January, April, July and October and held for three months. Monthly refit: GJR-GARCH and HAR parameters re-estimated every month instead of every January. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

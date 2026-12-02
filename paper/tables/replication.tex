@@ -1,0 +1,24 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Replication of the published recipes in their original form}\label{tab:replication}
+\begin{threeparttable}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Strategy & SR & Mean & Vol. & Skew. & Kurt. & Worst & MDD & Min $w$ & Max $w$ & $N$ \\
+\midrule
+\multicolumn{11}{l}{\emph{1994-2025}} \\
+WML (unmanaged) & 0.54 & 13.1 & 24.4 & 0.05 & 3.75 & $-$27.6 & $-$53.5 & 1.00 & 1.00 & 384 \\
+Barroso--Santa-Clara & 0.89 & 15.4 & 17.3 & 0.40 & 1.70 & $-$13.2 & $-$28.3 & 0.27 & 1.82 & 379 \\
+Moreira--Muir, full sample & 1.07 & 26.1 & 24.5 & 0.65 & 2.51 & $-$22.5 & $-$34.9 & 0.04 & 7.60 & 384 \\
+Daniel--Moskowitz, full sample & 1.16 & 22.0 & 19.0 & 0.49 & 1.30 & $-$13.8 & $-$28.7 & $-$0.73 & 2.88 & 336 \\
+\multicolumn{11}{l}{\emph{2004-2025}} \\
+WML (unmanaged) & 0.75 & 14.2 & 19.1 & $-$0.72 & 3.55 & $-$25.0 & $-$52.4 & 1.00 & 1.00 & 264 \\
+Barroso--Santa-Clara & 1.04 & 17.0 & 16.2 & 0.30 & 2.09 & $-$13.2 & $-$28.3 & 0.35 & 1.82 & 264 \\
+Moreira--Muir, full sample & 1.30 & 33.9 & 26.1 & 0.72 & 2.02 & $-$22.5 & $-$34.9 & 0.09 & 7.60 & 264 \\
+Daniel--Moskowitz, full sample & 1.25 & 24.8 & 19.8 & 0.24 & 0.71 & $-$13.8 & $-$28.7 & $-$0.73 & 2.88 & 264 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Original-form replication on the IIMA WML factor as published (daily long--short returns compounded within the month), before costs, without leverage caps: Barroso and Santa-Clara (2015), 126-day realised variance and a 12\% target; Moreira and Muir (2017), $c/\mathrm{RV}_{t-1}$ with $c$ set on the full sample; Daniel and Moskowitz (2016), the full-sample dynamic strategy at a 19\% target. SR: annualised Sharpe ratio; Kurt.: excess kurtosis. Mean, volatility, worst month and MDD in per cent. Each strategy is reported from its first available month.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

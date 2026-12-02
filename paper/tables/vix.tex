@@ -1,0 +1,18 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{India VIX as a volatility signal}\label{tab:vix}
+\begin{threeparttable}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Strategy & SR & $\Delta$CE & Worst & MDD & $p$(SR) & $\alpha$ & $t(\alpha)$ \\
+\midrule
+Unmanaged & 0.74 & -- & $-$18.2 & $-$34.8 & -- & -- & -- \\
+RV, 126 days & 0.84 & 1.7 & $-$13.4 & $-$29.7 & 0.144 & 2.2$^{*}$ & (1.91) \\
+VIX forecast & 0.92 & 3.1 & $-$14.9 & $-$31.4 & 0.012 & 3.7$^{***}$ & (2.96) \\
+VIX-conditional scaling & 0.78 & 0.7 & $-$18.2 & $-$34.8 & 0.439 & 0.8 & (1.07) \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Tier 1 after costs, 2010 to 2025, the period with enough India VIX history for real-time fits. VIX forecast: Barroso--Santa-Clara scaling with a forecast of next-month WML variance from a regression of log realised variance on the log of the squared India VIX at the end of the previous month, refitted each January. VIX-conditional: the 126-day scaling applied only in months after India VIX closed above its expanding 80th percentile, full exposure otherwise. QLIKE ratio against the 126-day forecast: VIX forecast 1.501, HAR 0.885. Correlation of the log forecast with log realised variance: VIX forecast 0.33, 126-day 0.56, HAR 0.62. Columns as in Table~\ref{tab:headline}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

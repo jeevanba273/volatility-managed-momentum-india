@@ -1,0 +1,27 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Stock-level data from NSE files: price adjustments and their checks}\label{tab:nse_data}
+\begin{threeparttable}
+\begin{tabular}{lrrr}
+\toprule
+ & 2003--2005 & 2006--2016 & 2017--2025 \\
+\midrule
+\multicolumn{4}{l}{\emph{Price-adjustment events used, by source}} \\
+Exchange futures adjustment & 31 & 156 & 58 \\
+Zero return (demerger, rights issue) & 1 & 200 & 304 \\
+Split, bonus or consolidation record & 1 & 506 & 547 \\
+Opening gap at a standard ratio & 47 & 0 & 0 \\
+\multicolumn{4}{l}{\emph{Agreement with the exchange's futures adjustment}} \\
+Records on days with a futures adjustment reading & 0 & 134 & 96 \\
+\quad share matching the futures factor (\%) & -- & 97.8 & 12.5 \\
+\quad share where the futures show no adjustment (\%) & -- & 2.2 & 87.5 \\
+Futures adjustments of 30\% or more & 16 & 129 & 10 \\
+\quad share with a record within 3 days (\%) & 0.0 & 98.5 & 90.0 \\
+\quad share found by the opening-gap rule (\%) & 75.0 & 84.5 & 90.0 \\
+Opening-gap detections confirmed by futures (\%) & 92.3 & 98.2 & 11.2 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item NSE daily bhavcopies, 2001-11-01 to 2025-12-31: 7{,}977{,}583 cash-market and 2{,}865{,}287 single-stock futures rows. Every row carries the symbol the company trades under today (641 stocks traded under an older symbol). The old cash files do not adjust the previous close on ex-dates, so returns use price-adjustment factors from, in order: the exchange's own futures adjustment (previous open interest over open interest net of its reported change), accepted only when every contract agrees and the futures price confirms it; a zero return on demerger and rights ex-dates; NSE's split, bonus and consolidation records, kept when the opening price confirms them; and, before 2006 only, opening gaps within 5\% of a standard split or bonus ratio. From 2017 NSE often reports the change in open interest unadjusted, so the futures reading shows no adjustment on most later ex-dates and records take over. Stocks with futures at a month-end: 29 to 266 (median 178); stocks per leg: median 53 winners and 52 losers. The monthly tier F return correlates 0.83 with the IIMA WML factor and 0.77 with its big-stock long--short over 2003-01 to 2025-12.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

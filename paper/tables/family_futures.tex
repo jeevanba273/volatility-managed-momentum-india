@@ -1,0 +1,35 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{The strategy family: tier F after costs}\label{tab:family_futures}
+\begin{threeparttable}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Strategy & SR & $\Delta$CE & MDD & Mean $w$ & $p$(SR) & $p_1$ & $\alpha$ & $t(\alpha)$ & Break-even \\
+\midrule
+Unmanaged & $-$0.01 & -- & $-$62.4 & 1.00 & -- & -- & -- & -- & -- \\
+\multicolumn{10}{l}{\emph{Barroso--Santa-Clara scaling, by variance forecaster}} \\
+RV, 21 days & 0.27 & 9.5 & $-$37.7 & 1.01 & 0.080 & 0.014 & 4.7 & (2.20) & $\infty$ \\
+RV, 63 days & 0.30 & 10.7 & $-$32.7 & 0.95 & 0.017 & 0.002 & 4.9 & (2.80) & $\infty$ \\
+RV, 126 days & 0.27 & 10.5 & $-$32.9 & 0.92 & 0.037 & 0.005 & 4.2 & (2.52) & $\infty$ \\
+EWMA, half-life 1 month & 0.29 & 10.6 & $-$33.4 & 0.95 & 0.039 & 0.004 & 4.6 & (2.55) & $\infty$ \\
+EWMA, half-life 3 months & 0.25 & 10.3 & $-$33.2 & 0.87 & 0.031 & 0.002 & 3.8 & (2.65) & $\infty$ \\
+EWMA, half-life 6 months & 0.16 & 9.1 & $-$35.7 & 0.82 & 0.070 & 0.008 & 2.5 & (2.21) & $\infty$ \\
+GJR-GARCH(1,1) & 0.15 & 8.8 & $-$40.8 & 0.84 & 0.210 & 0.042 & 2.4 & (1.64) & $\infty$ \\
+HAR & 0.16 & 8.9 & $-$36.7 & 0.86 & 0.101 & 0.017 & 2.5 & (1.98) & $\infty$ \\
+Semivariance HAR & 0.18 & 9.2 & $-$36.7 & 0.87 & 0.073 & 0.011 & 2.8 & (2.19) & $\infty$ \\
+LightGBM & 0.19 & 7.4 & $-$51.2 & 0.95 & 0.006 & 0.002 & 3.7 & (2.96) & $\infty$ \\
+Chronos-2 (zero-shot) & 0.19 & 9.4 & $-$39.3 & 0.90 & 0.214 & 0.054 & 3.0 & (1.53) & $\infty$ \\
+\multicolumn{10}{l}{\emph{Other real-time recipes}} \\
+Moreira--Muir & 0.34 & 8.0 & $-$48.4 & 1.22 & 0.127 & 0.034 & 7.5 & (2.02) & $\infty$ \\
+Wang--Yan downside volatility & 0.22 & 11.2 & $-$35.2 & 0.63 & 0.215 & 0.072 & 2.8 & (1.54) & $\infty$ \\
+Semi-volatility targeting & 0.27 & 12.3 & $-$23.0 & 0.63 & 0.048 & 0.005 & 3.1 & (2.47) & $\infty$ \\
+Cederburg et al.\ combination & 0.56 & 14.1 & $-$38.1 & 0.79 & 0.123 & 0.027 & 10.3 & (2.12) & -- \\
+\multicolumn{10}{l}{\emph{Upper bounds with look-ahead (not in the family)}} \\
+Moreira--Muir, full sample & 0.36 & 9.8 & $-$42.7 & 1.12 & 0.119 & -- & 7.0 & (2.03) & $\infty$ \\
+Daniel--Moskowitz, full sample & 0.47 & 14.5 & $-$14.8 & 0.22 & 0.224 & -- & 4.4 & (1.70) & $\infty$ \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Tier F: stock futures, winners minus losers, after costs in the middle scenario, out of sample, 2009-01 to 2025-12. $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios against the unmanaged series; $p_1$: one-sided bootstrap $p$-value for a higher Sharpe ratio than the unmanaged series, from the resamples of the family-wise test (Table~\ref{tab:snooping}), not adjusted for multiple testing. Break-even: one-way cost per unit traded, in per cent, at which the managed and unmanaged net Sharpe ratios are equal. Mean $w$: average exposure. Other columns as in Table~\ref{tab:headline}. The strategies above the last panel form the pre-specified family (16 rules; rules not yet estimable in real time when the evaluation starts are left out, see Table~\ref{tab:snooping}).
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

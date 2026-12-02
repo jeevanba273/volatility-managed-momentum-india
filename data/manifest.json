@@ -1,0 +1,81 @@
+{
+  "iima_2025-09": {
+    "downloaded": "2026-12-01",
+    "files": {
+      "2025-09_FourFactors_and_Market_Returns_Daily.csv": "1e6973439a8f327ac5637ae225780656f7c9374a2b776f975eb6c06284043f90",
+      "2025-09_FourFactors_and_Market_Returns_Daily_SurvivorshipBiasAdjusted.csv": "6a12c6548c6381eadb717d7540fc058f9aec96920adaa82cbe86ca26f812a1df",
+      "2025-09_FourFactors_and_Market_Returns_Monthly.csv": "ec276f481e86fe5373b4f4865376605cf663ea6fffb038bbfd76f72fc6672ff1",
+      "2025-09_FourFactors_and_Market_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "060818078fa243f49b31b56c848d687a9aa743502594bf344c2776c2d2e11456",
+      "2025-09_FourFactors_and_Market_Returns_Yearly.csv": "78425e270bb41722143cb65341897d0efd1b105594f0e38b7cc6b37f3c918ad5",
+      "2025-09_FourFactors_and_Market_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "551c2837076404704fbb89b90bce8e9885005abe226aab2c766fda609bdda54c",
+      "2025-09_Size_Momentum_Portfolio_Returns_Daily.csv": "7762130e59f28c5588b76a04cdb90e5c443e01e512f2dbba5d1b4ceeda42a9ab",
+      "2025-09_Size_Momentum_Portfolio_Returns_Daily_SurvivorshipBiasAdjusted.csv": "395e93122757dd18bb2223cb310d4036c2b8e62aee858f442b573533b8dec174",
+      "2025-09_Size_Momentum_Portfolio_Returns_Monthly.csv": "5b14c3a0fd91f20d57d8248852f4f2ff40b72a134f9b3abfd696b87a630231ed",
+      "2025-09_Size_Momentum_Portfolio_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "c42c52ede311043ea3f40c4ad00a03dbb7e9d41c8871b2d59df06523dadbb534",
+      "2025-09_Size_Momentum_Portfolio_Returns_Yearly.csv": "ef4d36c30fb8eb22c387841e4984dcb2603660487d3faf251607716cdaec81a2",
+      "2025-09_Size_Momentum_Portfolio_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "701b9bfde1e417605497c9a9c74d4315ed7fdf4300e026478d9fcb446cae182c",
+      "2025-09_Size_Value_Portfolio_Returns_Daily.csv": "1fd0805da0d4dabe89a9c07c3418a2aa8293580d9c973c5522448cde88c76b12",
+      "2025-09_Size_Value_Portfolio_Returns_Daily_SurvivorshipBiasAdjusted.csv": "447eb0ea3d49243618ba61c615ce4b2b9cfe0a803801dbb83982ea7fa9e80a35",
+      "2025-09_Size_Value_Portfolio_Returns_Monthly.csv": "38b07cc6c014df67f3b319bdf42aaff79ae072ed0c230306370dfb9945b1f7b8",
+      "2025-09_Size_Value_Portfolio_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "ca02dd7326c3edc0980d8d86e8de9ac1370a4fb37d7cbda10ff4efc99c78b7e6",
+      "2025-09_Size_Value_Portfolio_Returns_Yearly.csv": "95ac2a7231447b8098cf6105a1ab4ed4895516a8fe9d387af7dc5700266ea4df",
+      "2025-09_Size_Value_Portfolio_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "10349b35d94a202650b0ed2cb81b9b3bbc43d5208315d48b9113daf1c5760d5e",
+      "2025-09_Size_and_Momentum_Break_Points_for_Size_Momentum_Portfolios.csv": "f5be3ec0b3a8953d87ea3e50995fffb573064f6a48c7959a8f105b9ef9a3a011",
+      "2025-09_Size_and_Value_Break_Points_for_Size_Value_Portfolios.csv": "dcd5f0ead733c3f7064de2d3f4f4dcd5cb3492ac3acb99e15387c86d0053f035"
+    },
+    "source": "IIM Ahmedabad Indian Fama-French and momentum data library (Agarwalla, Jacob and Varma)",
+    "url": "https://faculty.iima.ac.in/~iffm/Indian-Fama-French-Momentum/archive/2025-09.zip",
+    "zip_bytes": 2186440,
+    "zip_sha256": "119eb67b473a10ef78b48ced711c404499b004b567ad497ae363fce8987cd2e2"
+  },
+  "iima_2025-12": {
+    "downloaded": "2026-12-01",
+    "files": {
+      "2025-12_FourFactors_and_Market_Returns_Daily.csv": "54e96d3e8b5e071d22476405fb72638698434e8e1b7244142c2460b59122721e",
+      "2025-12_FourFactors_and_Market_Returns_Daily_SurvivorshipBiasAdjusted.csv": "32af19e5c55f493ee15c794cae145be5381762bbb4b1615227e7c9fc7f5a6f10",
+      "2025-12_FourFactors_and_Market_Returns_Monthly.csv": "3d54c27b20a133fdd210d988ce21a4dc5b1f525df9ac19ccd437dee0a78cc8e9",
+      "2025-12_FourFactors_and_Market_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "c07a12d1c04630c18a7f87a96c91db6a7c4ebfc1e37f888e41fe8469fe234c44",
+      "2025-12_FourFactors_and_Market_Returns_Yearly.csv": "c2e13d68ef83786d7d7ea01ab96766f3623858b793c9ec75305e607773330bf3",
+      "2025-12_FourFactors_and_Market_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "e5bacdf5a70e9df9ab50ce164144bd87d274ca289ae2157a89bf34a16ccea060",
+      "2025-12_Size_Momentum_Portfolio_Returns_Daily.csv": "3ba1e5253e7af0d6a6f47e95ebfef5a89fb528761022c4981b7de39c399bf4c9",
+      "2025-12_Size_Momentum_Portfolio_Returns_Daily_SurvivorshipBiasAdjusted.csv": "8510695c38639eca0d34156c7db860e4b5269bae97965afa207d24042d8c7263",
+      "2025-12_Size_Momentum_Portfolio_Returns_Monthly.csv": "81533313400cf27c6472bbd5a6c98477ecd6ae94420d3dce271118a7badf935e",
+      "2025-12_Size_Momentum_Portfolio_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "5b3d7b702eb7ea82addedf3967b9cf9ae52bceddbd8b80f9e7a92babd4ed3929",
+      "2025-12_Size_Momentum_Portfolio_Returns_Yearly.csv": "e63e5f52e59d1f5dc50b8cc54cf9442186a318950216b89564647e431488dd97",
+      "2025-12_Size_Momentum_Portfolio_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "36b5f7e5d31027149dc03814a47687ca5c14e55b9059578800f9be9955ba9bf9",
+      "2025-12_Size_Value_Portfolio_Returns_Daily.csv": "0c69d9815e14b61a4fd8ed8d4e34226ebec6f94cdb4aa102bb77e15060d93fd8",
+      "2025-12_Size_Value_Portfolio_Returns_Daily_SurvivorshipBiasAdjusted.csv": "577cb99f12e2b7405df4ef65eff63fcbb74f6e2319e4fcee87559f2dbdff0be6",
+      "2025-12_Size_Value_Portfolio_Returns_Monthly.csv": "891b91aaf56cf3887af20ec7b2b44e10feb436e6d25e43538ca1ab50defcab18",
+      "2025-12_Size_Value_Portfolio_Returns_Monthly_SurvivorshipBiasAdjusted.csv": "8cd62adf3d8a14cd6accbf63e582f5b39dadb12dc94efbba80bed443bee15c46",
+      "2025-12_Size_Value_Portfolio_Returns_Yearly.csv": "c7a63af68e8fd728f0e0e5471112a7fe27c54446c928eb418de2293d8462d110",
+      "2025-12_Size_Value_Portfolio_Returns_Yearly_SurvivorshipBiasAdjusted.csv": "07e83b4b266b7dc73e4b6747e30139e00b6698907e215783894ef8fc75bed0e7",
+      "2025-12_Size_and_Momentum_Break_Points_for_Size_Momentum_Portfolios.csv": "9b9993eb287140258788d588f2ca2a77a9d48617fd5dcb8c5657d710ef9fe826",
+      "2025-12_Size_and_Value_Break_Points_for_Size_Value_Portfolios.csv": "69590a88ef127a3bfb4f99b8e284fb5617edc2fa0eca43c405b164b29a572eaf"
+    },
+    "source": "IIM Ahmedabad Indian Fama-French and momentum data library (Agarwalla, Jacob and Varma)",
+    "url": "https://faculty.iima.ac.in/~iffm/Indian-Fama-French-Momentum/archive/2025-12.zip",
+    "zip_bytes": 2201136,
+    "zip_sha256": "cfe0270d1b6a07af24b245d487edf9f819b6d086dea65d1e308c1c420d794215"
+  },
+  "india_vix": {
+    "downloaded": "2026-12-02",
+    "sha256": "db253e2d5927d593f13abf22c39962cf6e03ad71b7c9ac4a39d41715b531f3f9",
+    "source": "NSE India VIX, retrieved from Yahoo Finance (^INDIAVIX)"
+  },
+  "nifty200_momentum30_tri": {
+    "downloaded": "2026-12-02",
+    "first": "2005-04-01",
+    "last": "2025-12-31",
+    "n": 5148,
+    "sha256": "d38e7cc373188abb4100f12700b5d9b32f2f321b1843d71cf2dbd7be6197a99e",
+    "source": "niftyindices.com total returns index, NIFTY200 MOMENTUM 30, 2005-2025 (one request per calendar year)"
+  },
+  "nifty50_tri": {
+    "downloaded": "2026-12-02",
+    "first": "1999-06-30",
+    "last": "2025-12-31",
+    "n": 6595,
+    "sha256": "138d16a35c3caeea338e36f10a178922d2ce67e840b193696623e5d922e46714",
+    "source": "niftyindices.com total returns index, NIFTY 50, 1999-2025 (one request per calendar year)"
+  }
+}

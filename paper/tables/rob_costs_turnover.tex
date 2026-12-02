@@ -1,0 +1,31 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Trading costs and turnover}\label{tab:rob_costs_turnover}
+\begin{threeparttable}
+\begin{tabular}{llrrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Turnover 10\%} & \multicolumn{2}{c}{Turnover 18\%} & \multicolumn{2}{c}{Turnover 30\%} & \multicolumn{2}{c}{Turnover 50\%} \\ \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+ & Costs & BSC & Unm. & BSC & Unm. & BSC & Unm. & BSC & Unm. \\
+\midrule
+\multicolumn{10}{l}{\emph{Tier 1: WML, long--short, all sizes}} \\
+ & low & 0.87 & 0.52 & 0.83 & 0.50 & 0.78 & 0.45 & 0.69 & 0.38 \\
+ & mid & 0.80 & 0.48 & 0.73 & 0.42 & 0.63 & 0.34 & 0.46 & 0.20 \\
+ & high & 0.72 & 0.42 & 0.60 & 0.32 & 0.43 & 0.18 & 0.14 & $-$0.05 \\
+\multicolumn{10}{l}{\emph{Tier 2: big winners minus big losers}} \\
+ & low & 0.41 & 0.20 & 0.40 & 0.19 & 0.39 & 0.18 & 0.37 & 0.16 \\
+ & mid & 0.38 & 0.17 & 0.36 & 0.15 & 0.33 & 0.13 & 0.29 & 0.09 \\
+ & high & 0.28 & 0.09 & 0.25 & 0.06 & 0.20 & 0.02 & 0.11 & $-$0.06 \\
+\multicolumn{10}{l}{\emph{Tier 3: big winners, long only}} \\
+ & low & 0.55 & 0.54 & 0.54 & 0.54 & 0.53 & 0.52 & 0.50 & 0.50 \\
+ & mid & 0.55 & 0.54 & 0.54 & 0.53 & 0.53 & 0.52 & 0.50 & 0.50 \\
+ & high & 0.54 & 0.53 & 0.52 & 0.52 & 0.49 & 0.49 & 0.44 & 0.45 \\
+\multicolumn{10}{l}{\emph{Tier 3: big winners, beta-hedged}} \\
+ & low & 0.44 & 0.41 & 0.43 & 0.39 & 0.40 & 0.37 & 0.35 & 0.32 \\
+ & mid & 0.42 & 0.39 & 0.40 & 0.37 & 0.37 & 0.35 & 0.33 & 0.30 \\
+ & high & 0.34 & 0.32 & 0.30 & 0.28 & 0.25 & 0.23 & 0.16 & 0.15 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Net Sharpe ratios of Barroso--Santa-Clara scaling (BSC, 126-day forecast) and of the unmanaged series, out of sample, by cost scenario and one-way monthly turnover of each momentum leg (18\% measured on Nifty 500 stocks). One-way costs per unit traded: tier 1 0.15\%, 0.30\%, 0.50\%; tiers 2 and 3 0.05\%, 0.10\%, 0.20\% (low, mid, high), each floored by the statutory charges.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

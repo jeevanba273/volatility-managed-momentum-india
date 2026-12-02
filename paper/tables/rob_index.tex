@@ -1,0 +1,29 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{An investable momentum index}\label{tab:rob_index}
+\begin{threeparttable}
+\begin{tabular}{llrrrrrr}
+\toprule
+Period & Series & Mean & Vol. & SR & Corr. & Beta & $N$ \\
+\midrule
+\multicolumn{8}{l}{\emph{Panel A: Nifty200 Momentum 30 total-return index, the IIMA big-winner leg and the Nifty 50}} \\
+2020-09 to 2025-12 (live) & Momentum 30 index & 15.7 & 17.6 & 0.89 & -- & 1.01 & 64 \\
+2020-09 to 2025-12 (live) & IIMA big winners & 17.0 & 20.0 & 0.85 & 0.85 & -- & 64 \\
+2020-09 to 2025-12 (live) & Nifty 50 & 12.4 & 13.2 & 0.94 & -- & -- & 64 \\
+2005-05 to 2025-12 & Momentum 30 index & 14.3 & 22.5 & 0.63 & -- & 0.95 & 246 \\
+2005-05 to 2025-12 & IIMA big winners & 13.4 & 22.8 & 0.59 & 0.92 & -- & 246 \\
+2005-05 to 2025-12 & Nifty 50 & 9.7 & 20.8 & 0.47 & -- & -- & 246 \\
+\multicolumn{8}{l}{\emph{Panel B: volatility management of the investable index, after costs}} \\
+Period & Costs & SR & SR index & $\Delta$CE & MDD & MDD index & $p$(SR) \\
+2020-09 to 2025-12 (live) & low (0.05\%) & 1.02 & 0.89 & 0.7 & $-$17.8 & $-$30.7 & 0.272 \\
+2006-01 to 2025-12 & low (0.05\%) & 0.69 & 0.58 & 4.2 & $-$24.7 & $-$65.1 & 0.463 \\
+2020-09 to 2025-12 (live) & mid (0.10\%) & 1.02 & 0.89 & 0.7 & $-$17.8 & $-$30.7 & 0.283 \\
+2006-01 to 2025-12 & mid (0.10\%) & 0.69 & 0.58 & 4.1 & $-$24.7 & $-$65.1 & 0.471 \\
+2020-09 to 2025-12 (live) & high (0.20\%) & 1.01 & 0.89 & 0.6 & $-$17.8 & $-$30.7 & 0.305 \\
+2006-01 to 2025-12 & high (0.20\%) & 0.68 & 0.58 & 4.1 & $-$24.8 & $-$65.1 & 0.491 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Monthly excess returns. Panel A: annualised mean and volatility in per cent; Corr.: correlation of the index with the IIMA big-winner leg; Beta: of the index on the Nifty 50. The index was launched in August 2020; earlier values are the index provider's back-calculation from April 2005. Panel B: the index held through a fund and scaled by Barroso--Santa-Clara with the 126-day forecast (12\% target, cap 2), paying the one-way cost on changes of exposure and a 1\% financing spread above full investment; fund fees are not deducted from either series. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

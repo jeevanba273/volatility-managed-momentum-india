@@ -1,0 +1,22 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{A market-state benchmark from the Indian literature}\label{tab:rob_singh}
+\begin{threeparttable}
+\begin{tabular}{lllrrrrrrr}
+\toprule
+Tier & 24-month return & Strategy & SR & SR unm. & $\Delta$CE & MDD & $p$(SR) & $N$ & Both/long/short \\
+\midrule
+Tier 1 & per month & Singh et al.\ rule & 0.40 & 0.40 & $-$5.0 & $-$48.6 & 0.988 & 261 & 28/46/26 \\
+Tier 1 & per month & RV, 126 days & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.167 & 264 &  \\
+Tier F & per month & Singh et al.\ rule & 0.09 & $-$0.01 & $-$0.6 & $-$67.9 & 0.758 & 204 & 25/48/27 \\
+Tier F & per month & RV, 126 days & 0.27 & $-$0.01 & 10.5 & $-$32.9 & 0.037 & 204 &  \\
+Tier 1 & cumulative & Singh et al.\ rule & 0.50 & 0.40 & 0.7 & $-$67.2 & 0.084 & 261 & 92/4/4 \\
+Tier 1 & cumulative & RV, 126 days & 0.73 & 0.42 & 7.2 & $-$31.9 & 0.167 & 264 &  \\
+Tier F & cumulative & Singh et al.\ rule & 0.08 & $-$0.01 & 1.0 & $-$64.9 & 0.389 & 204 & 91/5/4 \\
+Tier F & cumulative & RV, 126 days & 0.27 & $-$0.01 & 10.5 & $-$32.9 & 0.037 & 204 &  \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item The market-state rule of Singh, Walia, Panda and Gupta (2022) run on this paper's data, after costs: both legs in normal months, only the winners after a market rise and only the short losers after a fall in abnormal months, where a month is abnormal when the lagged one-month market return exceeds the lagged 24-month return in size. The paper does not say whether the 24-month return is compared per month (divided by 24) or cumulatively; both readings are shown. Each leg opened or closed is costed as one unit traded, on top of the legs' normal turnover. Both/long/short: share of months in each state, per cent. Tier 1 over each tier's evaluation months. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

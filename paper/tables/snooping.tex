@@ -1,0 +1,21 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Data snooping: family-wise tests}\label{tab:snooping}
+\begin{threeparttable}
+\begin{tabular}{lllrlrrrrl}
+\toprule
+Tier & Largest $t$ & $t_{\max}$ & $p_{\mathrm{FW}}$ & $p_{\mathrm{RW}}$ & Best diff. & DSR & MCS & Unm.\ in & Left out \\
+\midrule
+Tier 1 & BSC-EWMA3 & 2.86 & 0.012 & 0.012 & MM & 0.916 & 16 of 17 & yes & -- \\
+Tier 2 & BSC-EWMA1 & 2.75 & 0.014 & 0.014 & MM & 0.899 & 17 of 17 & yes & -- \\
+Tier 3 long & BSC-GJR & 1.76 & 0.178 & 0.178 & MM & 0.146 & 17 of 17 & yes & -- \\
+Tier 3 hedged & Semi & 0.53 & 0.488 & 0.488 & COWY & 0.408 & 17 of 17 & yes & -- \\
+Tier F & BSC-LightGBM & 3.17 & 0.009 & 0.009 & BSC-LightGBM & 0.977 & 16 of 16 & yes & DM \\
+Tier FL & BSC-GJR & $-$0.16 & 0.957 & 0.957 & MM & 0.086 & 16 of 16 & yes & DM \\
+Tier FH & Semi & $-$0.40 & 0.953 & 0.953 & BSC-LightGBM & 0.340 & 15 of 15 & yes & DM, COWY \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Data-snooping checks on the 16-strategy family after costs, out of sample. $t_{\max}$ and $p_{\mathrm{FW}}$: largest studentised Sharpe-ratio difference against the unmanaged series and its family-wise $p$-value from a circular block bootstrap of the maximum (block length 6, 10{,}000 resamples), the null being that no strategy beats the unmanaged series. $p_{\mathrm{RW}}$: Romano--Wolf stepdown $p$-value of that strategy, adjusted for the whole family. DSR: deflated Sharpe ratio (Bailey and L\'opez de Prado, 2014) of the managed-minus-unmanaged return of the strategy with the largest such Sharpe ratio, the probability that its true Sharpe ratio is above zero after allowing for the family's trials, non-normal returns and sample length. MCS: number of series in the 90\% model confidence set on monthly mean-variance utility losses ($\gamma=5$) of the 16 strategies and the unmanaged series; Unm.\ in: whether the unmanaged series is in that set. Left out: rules that cannot yet be estimated in real time when the tier's evaluation starts (Section~\ref{sec:method}); the family has 16 strategies less these. Codes: BSC, Barroso--Santa-Clara scaling with the named variance forecast; WY, Wang--Yan; Semi, semi-volatility targeting; MM, Moreira--Muir; DM, Daniel--Moskowitz; COWY, Cederburg et al.\ combination.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
