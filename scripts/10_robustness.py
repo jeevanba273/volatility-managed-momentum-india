@@ -170,7 +170,8 @@ def subperiods(cfg: dict, reps: int) -> None:
         for label, win, strats in (("1994-2003", ("1994-01", "2003-12"), ["bsc_rv126"]),
                                    ("2004-2014", ("2004-01", "2014-12"), MAIN),
                                    ("2015-2025", ("2015-01", "2025-12"), MAIN),
-                                   ("2004-2025", eval_window(cfg), MAIN)):
+                                   ("2004-2025", eval_window(cfg), MAIN),
+                                   ("2009-2025, the stock tiers' window", ("2009-01", "2025-12"), ["bsc_rv126"])):
             if ret.loc[win[0]:win[1], "unmanaged|net"].dropna().shape[0] < 60:
                 continue
             ok = [k for k in strats if ret.loc[win[0]:win[1], f"{k}|net"].dropna().shape[0] >= 60]
@@ -178,15 +179,18 @@ def subperiods(cfg: dict, reps: int) -> None:
     # Stock-level tiers: the two halves of their evaluation window, and the window without the 2009 rebound.
     stock_periods = (("2004-2008, before the window", ("2004-01", "2008-12")),
                      ("2009-2016", ("2009-01", "2016-12")), ("2017-2025", ("2017-01", "2025-12")),
-                     ("2010-2025, without 2009", ("2010-01", "2025-12")), ("2009-2025", stock_window(cfg)))
+                     ("2010-2025, without 2009", ("2010-01", "2025-12")), ("2009-2025", stock_window(cfg)),
+                     ("2004-2025, burn-in years included", ("2004-01", "2025-12")))
     for tier in PL.STOCK_TIERS:
         path = RES / f"returns_{tier}.parquet"
         if not path.exists():
             continue
         ret = pd.read_parquet(path)
         for label, win in stock_periods:
+            n_unm = ret.loc[win[0]:win[1], "unmanaged|net"].dropna().shape[0]
+            # a rule enters a period only if it has a return in every month of it (COWY starts in 2009)
             ok = [k for k in ("bsc_rv126", "cowy") if f"{k}|net" in ret
-                  and ret.loc[win[0]:win[1], f"{k}|net"].dropna().shape[0] >= 60]
+                  and ret.loc[win[0]:win[1], f"{k}|net"].dropna().shape[0] >= max(60, n_unm)]
             rows.append(RB.headline_metrics(ret, ok, win, reps).assign(tier=tier, period=label))
     pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "subperiods.parquet")
 
@@ -348,6 +352,88 @@ def stock_raw_zero_return(data: dict, cfg: dict, schedule, reps: int) -> None:
     tab.assign(variant="raw prices").rename_axis("strategy").reset_index().to_parquet(OUT / "stock_raw_zero_return.parquet")
 
 
+def stock_ban_roll(data: dict, cfg: dict, schedule, reps: int) -> None:
+    """Tier F rebuilt so that a held stock in the derivatives ban period on the roll day is closed at the roll and
+    held in cash for the rest of the month (the exchange allows no new position in the next contract during a ban);
+    also how often a held stock is in the ban period on the roll day."""
+    sc = cfg["stock_tiers"]
+    fac = pd.read_parquet(DERIVED / "price_factors.parquet")
+    fs = pd.Series(fac["factor"].to_numpy(), index=pd.MultiIndex.from_frame(fac[["symbol", "date"]]))
+    t = FT.build(pd.read_parquet(DERIVED / "nse_cash_eq.parquet"), pd.read_parquet(DERIVED / "nse_stock_futures.parquet"),
+                 fs, pd.read_parquet(DERIVED / "nse_ban.parquet"), data["factors"].RF, PL.hedge_market(data),
+                 sc["start"], sc["end"], sc["leg_fraction"], sc["min_signal_months"], ban_on_roll=True)
+    win = stock_window(cfg)
+    r, base = t["daily"]["F"].dropna(), t["monthly"]["F"]
+    W = light_weights(r, base, data["factors"].MF + data["factors"].RF, cfg, dm=False)
+    ret = PL.tier_returns("F", base, W, _from(cfg, win[0]), schedule, holdings=t["holdings"]["F"])
+    c = t["counts"].loc[win[0]:win[1]]
+    held = (c["winners"] + c["losers"]).sum()
+    tab = RB.headline_metrics(ret, ["bsc_rv126"], win, reps)
+    tab.assign(variant="ban on the roll day", closed=int(c["held_banned_on_roll_day"].sum()), held=int(held),
+               months_with_closure=int((c["held_banned_on_roll_day"] > 0).sum()))         .rename_axis("strategy").reset_index().to_parquet(OUT / "stock_ban_roll.parquet")
+
+
+def stock_cash_dividends(data: dict, cfg: dict, schedule, reps: int) -> None:
+    """Tiers FL and FH rebuilt with dividends from NSE's corporate-action records added to the cash returns on their
+    ex-dates; each with the headline rule, with borrowing for exposure above one at six points over the cash rate
+    instead of one, and with exposure capped at 1 (no borrowing). Also the winners' average dividend yield."""
+    from vmm.data import corpactions as CA
+
+    sc = cfg["stock_tiers"]
+    fac = pd.read_parquet(DERIVED / "price_factors.parquet")
+    fs = pd.Series(fac["factor"].to_numpy(), index=pd.MultiIndex.from_frame(fac[["symbol", "date"]]))
+    cash = pd.read_parquet(DERIVED / "nse_cash_eq.parquet")
+    paths = sorted((ROOT / "data" / "raw" / "nse" / "ref").glob("corporate_actions_*.json"))
+    y = CA.dividend_yields(cash, CA.load_dividends(paths))
+    t = FT.build(cash, pd.read_parquet(DERIVED / "nse_stock_futures.parquet"), fs,
+                 pd.read_parquet(DERIVED / "nse_ban.parquet"), data["factors"].RF, PL.hedge_market(data),
+                 sc["start"], sc["end"], sc["leg_fraction"], sc["min_signal_months"], dividend_yields=y)
+    win = stock_window(cfg)
+    old = load_stock_tiers(DERIVED / "stock_tiers")["monthly"]["FL"].loc[win[0]:win[1]]
+    rows = []
+    for tier in ("FL", "FH"):
+        r, base = t["daily"][tier].dropna(), t["monthly"][tier]
+        W = light_weights(r, base, data["factors"].MF + data["factors"].RF, cfg, dm=False)
+        beta = t["beta"] if tier == "FH" else None
+        for label, cap, spread in (("dividends", None, None), ("dividends, borrowing at cash + 6%", None, 0.06),
+                                   ("dividends, exposure capped at 1", 1.0, None)):
+            c = copy.deepcopy(cfg)
+            if spread is not None:
+                c["strategy"]["rf_spread_ann"] = spread
+            Wc = W if cap is None else W.assign(bsc_rv126=W["bsc_rv126"].clip(upper=cap))
+            ret = PL.tier_returns(tier, base, Wc, _from(c, win[0]), schedule, hedge_beta=beta,
+                                  holdings=t["holdings"][tier])
+            rows.append(RB.headline_metrics(ret, ["bsc_rv126"], win, reps).assign(tier=tier, variant=label))
+    gap = 12 * (t["monthly"]["FL"].loc[win[0]:win[1]] - old).mean()
+    out = pd.concat(rows).rename_axis("strategy").reset_index()
+    out.assign(dividend_gain_ann=float(gap)).to_parquet(OUT / "stock_cash_dividends.parquet")
+
+
+# SEBI's minimum value of an equity derivative contract at its introduction: Rs 2 lakh (circular of 23 February
+# 2004) and Rs 5 lakh, with lot sizes set so that contracts are worth Rs 5-10 lakh, from 30 October 2015 (circular
+# CIR/MRD/DP/14/2015 of 13 July 2015). Later revisions are not applied here, so the result is a lower bound.
+CONTRACT_FLOORS = {"2004-02-23": 2e5, "2015-10-30": 5e5}
+
+
+def stock_minimum_capital(cfg: dict) -> None:
+    """Smallest capital at which tier F holds at least one futures contract of every stock in its legs, at the
+    exposure of the headline rule and of the unmanaged book, by period of SEBI's minimum contract value."""
+    st = load_stock_tiers(DERIVED / "stock_tiers")
+    W = pd.read_parquet(RES / "weights_F.parquet")
+    win = stock_window(cfg)
+    counts = st["counts"].loc[win[0]:win[1]]
+    out = {}
+    for s in ("bsc_rv126", "unmanaged"):
+        c = RB.minimum_capital(counts, W[s].reindex(counts.index), CONTRACT_FLOORS) / 1e7  # rupees crore
+        out[s] = {label: {"median_crore": float(c.loc[a:b].median()), "p90_crore": float(c.loc[a:b].quantile(0.9)),
+                          "max_crore": float(c.loc[a:b].max()), "months": int(c.loc[a:b].notna().sum())}
+                  for label, (a, b) in (("2009-01 to 2015-10", ("2009-01", "2015-10")),
+                                        ("2015-11 to 2025-12", ("2015-11", "2025-12")))}
+    out["floors"] = CONTRACT_FLOORS
+    (OUT / "stock_minimum_capital.json").write_text(json.dumps(out, indent=2) + "\n")
+    print(json.dumps(out))
+
+
 def stock_cap1(cfg: dict, schedule, reps: int) -> None:
     """Tier F with the headline rule capped at an exposure of 1, so the gross futures position never exceeds twice
     the capital and margin stays within capital for margin rates up to 50%."""
@@ -440,6 +526,9 @@ def main(reps: int = 10000, only: set | None = None) -> None:
              ("stock tiers: leg sizes", lambda: stock_construction(data, cfg, schedule, reps)),
              ("stock tiers: exposure cap 1", lambda: stock_cap1(cfg, schedule, reps)),
              ("stock tiers: raw prices on zero-return days", lambda: stock_raw_zero_return(data, cfg, schedule, reps)),
+             ("stock tiers: ban on the roll day", lambda: stock_ban_roll(data, cfg, schedule, reps)),
+             ("stock tiers: cash tiers with dividends", lambda: stock_cash_dividends(data, cfg, schedule, reps)),
+             ("stock tiers: minimum capital", lambda: stock_minimum_capital(cfg)),
              ("first-run construction", lambda: first_run(data, cfg, schedule, reps))]
     for name, fn in steps:
         if only and name not in only:

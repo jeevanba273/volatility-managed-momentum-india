@@ -121,6 +121,11 @@ def res():
         "stock_construction": _hm(rng, ["bsc_rv126", "bsc_rv126"], leg_fraction=[0.2, 0.4]),
         "stock_cap1": _hm(rng, ["bsc_rv126"], cap=1.0),
         "stock_raw_zero_return": _hm(rng, ["bsc_rv126"], variant="raw prices"),
+        "stock_ban_roll": _hm(rng, ["bsc_rv126"], variant="ban on the roll day", closed=421, held=22022,
+                              months_with_closure=160),
+        "stock_cash_dividends": _hm(rng, ["bsc_rv126"] * 6, tier=["FL"] * 3 + ["FH"] * 3,
+                                    variant=["dividends", "dividends, borrowing at cash + 6%",
+                                             "dividends, exposure capped at 1"] * 2, dividend_gain_ann=0.0136),
         "first_run": _hm(rng, ["bsc_rv126", "dm_rt", "cowy"], construction="daily rebalanced"),
         "drift": {k: {"corr_daily": 0.9986, "corr_monthly": 0.999, "mean_diff_ann": 0.001, "te_ann": 0.01,
                       "n_days": 7900, "start": "1993-10-01", "end": "2025-09-30"} for k in ("WML", "MF", "SMB", "HML")},
@@ -129,7 +134,9 @@ def res():
                            "nifty50": 0.1}, "vol_ann": {"index": 0.2, "winners_leg": 0.18, "nifty50": 0.14},
                            "beta_index_on_nifty50": 1.1, "n": 64}},
     }
-    return {"perf": perf, "tests": tests, "returns": ret, "breakeven": be, "snooping": snoop, "accuracy": acc,
+    be0 = {t: pd.Series(0.0011, index=[s for s in STRATS if s != "cowy_uopt"]) for t in TIERS}
+    return {"perf": perf, "tests": tests, "returns": ret, "breakeven": be, "breakeven_zero": be0, "snooping": snoop,
+            "accuracy": acc,
             "link": {"spearman_rho": -0.13, "p": 0.71, "n": 11}, "replication": rep, "crash_months": crash,
             "episodes": ep, "episodes_loss": loss, "episodes_recovery": rec, "option_regressions": opt,
             "vix_perf": vperf, "vix_tests": vtests, "vix_accuracy": vacc, "robust": robust,
@@ -140,13 +147,31 @@ def res():
                 columns=["F", "winners", "losers", "w_bsc", "unmanaged", "bsc_rv126", "cowy"]),
             "option_regressions_futures": opt.rename(index={"wml": "F"}),
             "inference_extra": {t: {s: _extra(s) for s in ("unmanaged", "static_matched", "bsc_rv126", "dm_rt", "cowy")}
-                                | {"bsc_vs_constant_tails": _tails_fixture()} for t in TIERS},
+                                | {"bsc_vs_constant_tails": _tails_fixture(),
+                                   "bsc_vs_constant": {"p_two_sided": 0.054, "p_one_sided": 0.004}} for t in TIERS},
+            "size_study": {t: _size_fixture(t) for t in ("tier1", "F")},
+            "minimum_capital": {"bsc_rv126": {"2009-01 to 2015-10": {"median_crore": 1.37, "p90_crore": 2.80},
+                                              "2015-11 to 2025-12": {"median_crore": 2.80, "p90_crore": 3.98}}},
             "mechanism": {t: {k: {"diff_ann": -0.299, "t": -2.18, "n": 204} for k in
                               ("long_short", "long_short_without_2009", "winners", "winners_without_2009", "losers",
-                               "losers_without_2009")} for t in TIERS},
+                               "losers_without_2009")}
+                          | ({"timing_by_leg": {"winners": {"mean_ann": 0.0132, "t": 0.55, "n": 204},
+                                                "losers": {"mean_ann": 0.0383, "t": 1.23, "n": 204},
+                                                "total": {"mean_ann": 0.0515, "t": 2.73, "n": 204}}}
+                             if t in ("tier1", "F") else {}) for t in TIERS},
             "terciles": pd.DataFrame([{"tier": t, "tercile": k, "forecast_vol_ann": 0.1 * k, "mean_ann": 0.2 - 0.1 * k,
                                        "vol_ann": 0.1 * k, "n": 68, "sharpe": (0.2 - 0.1 * k) / (0.1 * k)}
                                       for t in TIERS for k in (1, 2, 3)])}
+
+
+def _size_fixture(t):
+    one = {"tier1": (0.354, 0.006, 0.319, 0.007), "F": (0.067, 0.003, 0.136, 0.003)}[t]
+    rej = {"studentised": {"reject_05": 0.237, "reject_10": 0.30, "reject_05_up": 0.01, "reject_05_down": 0.227},
+           "basic": {"reject_05": 0.255, "reject_10": 0.33, "reject_05_up": 0.02, "reject_05_down": 0.235},
+           "one_sided": {"reject_05": 0.048, "reject_10": 0.094}}
+    return rej | {"calibrated": {"studentised": one[0], "one_sided": one[1]},
+                  "vs_constant": rej | {"calibrated": {"studentised": one[2], "one_sided": one[3]}},
+                  "outer": 1000, "inner": 999, "block": 6}
 
 
 def _nse_check():
@@ -182,7 +207,8 @@ def test_tables_compile_snippets(res):
     expected = {"descriptives", "crash_months", "replication", "headline", "family", "snooping", "forecast_accuracy",
                 "costs", "episodes", "option_regression", "vix", "rob_target_cap", "rob_rebalance_refit",
                 "rob_costs_turnover", "rob_subperiods", "rob_data", "rob_index",
-                "inference", "family_futures", "nse_data", "rob_singh", "rob_stock", "crash_months_futures"}
+                "inference", "family_futures", "nse_data", "rob_singh", "rob_stock", "crash_months_futures",
+                "rob_stock_other", "rob_subperiods_stock"}
     assert expected <= set(tabs)
     for name, tex in tabs.items():
         assert "\\begin{table}" in tex and f"\\label{{tab:{name}}}" in tex, name
@@ -324,7 +350,7 @@ def test_wide_tables_use_the_compact_layout(res, name):
 def test_rob_stock_note_gives_the_average_exposure_of_late_dm(res):
     dm = res["robust"]["stock_dm_late"]
     res["robust"]["stock_dm_late"] = dm.assign(w_mean=[0.083, 0.93, 0.41, 0.95, 0.27, 0.9])
-    tex = PT.rob_stock(res)
+    tex = PT.rob_stock_other(res)
     assert "average exposure" in tex and "0.08 (tier F)" in tex and "0.41 (tier FL)" in tex
 
 
@@ -357,9 +383,9 @@ def test_combination_is_tested_against_the_unmanaged_series_like_every_rule(res)
     assert "10.3" in _row_of(PT.family(res, "F", "family_futures"), "Cederburg et al.")
 
 
-def test_inference_table_reports_the_managed_sharpe_ratio_and_the_basic_bootstrap(res):
+def test_inference_table_reports_the_managed_sharpe_ratio_and_the_value_of_timing(res):
     tex = PT.inference(res)
-    assert "Basic" in tex and "[$-$0.15, 0.73]" in tex and "0.008" in tex and "[$-$1.1, 3.2]" in tex
+    assert "[$-$0.15, 0.73]" in tex and "[$-$1.1, 3.2]" in tex
 
 
 def test_tercile_table_has_one_row_per_tier(res):
@@ -409,7 +435,16 @@ def test_tails_table_reports_intervals_for_each_long_short_tier(res):
     rows = [l for l in body.splitlines() if l.startswith("Tier")]
     # two stacked panels (against the unmanaged series, against the constant exposure), one row per tier in each
     assert len(rows) == 2 * len(TIERS) and "[2.3, 12.5]" in rows[0] and "[2.3, 12.5]" in rows[len(TIERS)]
-    assert "Against the constant exposure" in body and r"\begin{tabular}{lrrrrrr}" in tex
+    assert "Against the constant exposure" in body and r"\begin{tabular}{lrrrr}" in tex
+
+
+def test_tails_table_gives_no_bootstrap_interval_for_the_worst_month_or_drawdown(res):
+    # the bootstrap is not valid for a sample extreme (the worst month) or for the path-dependent drawdown:
+    # the fixture's worst-month interval [4.4, 28.1] ends at its own estimate, so only the expected shortfall
+    # gets an interval
+    tex = PT.tails(res)
+    assert "[4.4, 28.1]" not in tex and "[6.7, 41.3]" not in tex
+    assert tex.count(r"90\% interval") == 1
 
 
 def test_mechanism_table_reports_the_long_short_series_and_the_legs(res):
@@ -447,3 +482,90 @@ def test_combination_without_its_like_for_like_test_shows_missing(res):
 def test_rob_stock_shows_the_rebuild_with_raw_prices_on_zero_return_days(res):
     tex = PT.rob_stock(res)
     assert sum(1 for l in tex.splitlines() if l.startswith("Tier F &") and "raw prices, rebuilt" in l) == 1
+
+
+def test_inference_table_reports_calibrated_p_values_and_drops_the_normal_theory_test(res):
+    tex = PT.inference(res)
+    t1 = [l for l in tex.splitlines() if l.startswith("Tier 1 &")]
+    tf = [l for l in tex.splitlines() if l.startswith("Tier F &")]
+    # panel A: two-sided 0.160 (b=6) with its calibrated 0.354, one-sided 0.005 with its calibrated 0.006
+    assert "0.354" in t1[0] and "0.006" in t1[0] and "0.067" in tf[0] and "0.003" in tf[0]
+    assert "JK" not in tex and "Cal." in tex
+    assert "Basic" not in tex  # mis-sized here; its size is in the size table
+    # panel B: the timing test against the constant exposure is one-sided, with its calibrated value
+    assert "0.004" in t1[1] and "0.007" in t1[1]
+    t2 = [l for l in tex.splitlines() if l.startswith("Tier 2 &")]
+    assert t2[0].count("--") >= 2  # no calibration outside tiers 1 and F
+
+
+def test_timing_table_separates_timing_from_holding_less(res):
+    tex = PT.timing(res)
+    tf = [l for l in tex.splitlines() if l.startswith("Tier F &")][0]
+    # managed, constant-exposure and unmanaged Sharpe ratios, the gain over the constant exposure by leg
+    assert "5.1" in tf and "3.8" in tf and "1.3" in tf and "(2.73)" in tf and "(1.23)" in tf
+    t2 = [l for l in tex.splitlines() if l.startswith("Tier 2 &")][0]
+    assert "--" in t2  # legs not available
+    assert "0.004 & 0.054" in tf  # one- and two-sided p-values against the constant exposure
+
+
+def test_rob_stock_adds_the_ban_on_the_roll_day_and_cash_tiers_with_dividends(res):
+    assert sum(1 for l in PT.rob_stock(res).splitlines() if "ban on the roll day" in l) == 1
+    assert "421" in PT.rob_stock(res)
+    tex = PT.rob_stock_other(res)
+    panel = tex.split("with dividends", 1)[1]  # rows after the panel title
+    assert sum(1 for l in panel.splitlines() if l.startswith("Tier FL &")) == 3
+    assert sum(1 for l in panel.splitlines() if l.startswith("Tier FH &")) == 3
+    assert "Tier FL & BSC & dividends, " not in tex  # short labels: the panel title says dividends
+    assert "1.4" in tex  # dividend gain, per cent a year
+    assert "cash + 6\%" in tex and "cash + 6%" not in tex  # a bare % would comment out the rest of the row
+
+
+def test_size_table_reports_rejection_rates_for_both_comparisons(res):
+    tex = PT.size(res)
+    rows = [l for l in tex.splitlines() if l.startswith("Tier 1 &") or l.startswith("Tier F &")]
+    assert len(rows) == 4 and "23.7" in rows[0] and "4.8" in rows[0]
+
+
+def test_subperiod_table_is_compact_enough_to_fit_a_page(res):
+    assert r"\footnotesize" in PT.rob_subperiods(res).splitlines()[0]
+
+
+def test_long_robustness_tables_are_split_so_each_fits_a_page(res):
+    st, other = PT.rob_stock(res), PT.rob_stock_other(res)
+    assert "Daniel--Moskowitz dynamic" not in st and "Tier FL &" not in st
+    assert "Daniel--Moskowitz dynamic" in other and "Tier FL &" in other
+    sub, sub_st = PT.rob_subperiods(res), PT.rob_subperiods_stock(res)
+    assert "Tier F:" not in sub and "Tier 1:" in sub
+    for line in (l for l in sub_st.splitlines() if l.startswith("\multicolumn")):
+        assert "Tier F" in line or "Tier FL" in line or "Tier FH" in line or "Tier 1" not in line
+
+
+def test_costs_table_gives_the_one_way_cost_at_which_the_managed_sharpe_ratio_is_zero(res):
+    tex = PT.costs(res)
+    tf = [l for l in tex.splitlines() if l.startswith("Tier F &")][0]
+    assert tf.rstrip(" \\").endswith("0.11")  # last column: zero-Sharpe one-way cost, per cent
+    assert "SR$=0$" in tex
+
+
+def test_nse_data_note_keeps_a_half_in_the_median_count(res):
+    assert "median 178.5" in PT.nse_data(res)
+
+
+def test_log_axis_labels_only_one_two_five_values():
+    from vmm import figures as FG
+    assert [FG._log_tick_label(v) for v in (0.4, 0.5, 0.9, 1.0, 2.0, 3.0, 5.0, 7.0)] == ["", "0.5", "", "1", "2", "",
+                                                                                       "5", ""]
+
+
+def test_option_regression_shows_the_monthly_held_tier_1_series_beside_the_published_factor(res):
+    opt = res["option_regressions"]
+    res["option_regressions"] = pd.concat([opt, opt.loc[["wml"]].rename(index={"wml": "tier1"})])
+    tex = PT.option_regression(res)
+    assert "Tier 1, held monthly" in tex and "rebalance" in tex  # the note says why WML differs from the legs
+
+
+def test_table_notes_take_the_number_of_pseudo_samples_from_the_simulation(res):
+    assert "1{,}000 pseudo-samples" in PT.inference(res) and "1{,}000 pseudo-samples" in PT.size(res)
+    for t in res["size_study"]:
+        res["size_study"][t] = {**res["size_study"][t], "outer": 5000}
+    assert "5{,}000 pseudo-samples" in PT.inference(res)

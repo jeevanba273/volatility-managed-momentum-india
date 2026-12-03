@@ -73,6 +73,23 @@ def high_third_regression(r: pd.Series, var_fc: pd.Series, lags: int = 6, period
     return {"diff_ann": float(periods * res.params["high"]), "t": float(res.tvalues["high"]), "n": int(len(D))}
 
 
+def timing_gain_by_leg(w_m: pd.Series, w_c: pd.Series, winners: pd.Series, losers: pd.Series, lags: int = 6,
+                       periods: int = 12) -> dict:
+    """Split the return of a managed long-short book over a constant exposure, (w_m - w_c)(W - L), into the part
+    earned on the winner leg, (w_m - w_c) W, and on the short loser leg, -(w_m - w_c) L. Annualised means with
+    Newey-West t-statistics (a regression on a constant)."""
+    import statsmodels.api as sm
+
+    D = pd.concat([(w_m - w_c).rename("d"), winners.rename("W"), losers.rename("L")], axis=1).dropna()
+    parts = {"winners": D["d"] * D["W"], "losers": -D["d"] * D["L"]}
+    parts["total"] = parts["winners"] + parts["losers"]
+    out = {}
+    for k, s in parts.items():
+        res = sm.OLS(s.to_numpy(), np.ones(len(s))).fit(cov_type="HAC", cov_kwds={"maxlags": lags})
+        out[k] = {"mean_ann": float(periods * s.mean()), "t": float(res.tvalues[0]), "n": int(len(s))}
+    return out
+
+
 def ce_gain_optimal_ci(x_m: pd.Series, x_u: pd.Series, gamma: float = 5.0, periods: int = 12, block: int = 6,
                        reps: int = 10000, seed: int = 0, level: float = 0.90) -> tuple[float, float]:
     """Percentile circular block bootstrap interval for ce_gain_optimal (months resampled jointly)."""

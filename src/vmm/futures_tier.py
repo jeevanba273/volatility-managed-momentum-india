@@ -119,11 +119,16 @@ def rolled_returns(fut: pd.DataFrame, contracts: pd.DataFrame, days: pd.Datetime
 
 def build(cash: pd.DataFrame, fut: pd.DataFrame, factors: pd.Series, ban: pd.DataFrame, rf_daily: pd.Series,
           market_excess_daily: pd.Series, start: str, end: str, frac: float = 0.3, min_months: int = 10,
-          beta_window: int = 252, weighting: str = "equal") -> dict:
+          beta_window: int = 252, weighting: str = "equal", ban_on_roll: bool = False,
+          dividend_yields: pd.Series | None = None) -> dict:
     """Monthly and daily excess returns of tiers F, FL and FH, each month's holdings (weights per unit of
     exposure and the stocks' returns over the month) and the number of stocks behind them. Legs are
     equal-weighted, or with weighting="value" weighted by the stock's average daily traded value in the formation
-    month (the bhavcopies carry no market capitalisation)."""
+    month (the bhavcopies carry no market capitalisation). With ban_on_roll, a held stock in the ban period on the
+    roll day cannot open the next contract: its futures position is closed at the roll and earns nothing (cash)
+    for the rest of the month, and it is not treated as held at the next formation. With dividend_yields
+    (indexed by date and symbol), the cash returns of tiers FL and FH include dividends on their ex-dates; futures
+    prices already reflect expected dividends, so tier F is unchanged."""
     if weighting not in ("equal", "value"):
         raise ValueError(f"unknown weighting {weighting!r}")
     fo_syms = set(fut["symbol"].unique())
@@ -134,6 +139,9 @@ def build(cash: pd.DataFrame, fut: pd.DataFrame, factors: pd.Series, ban: pd.Dat
         size_m = size_m.mean().unstack()
     sig = momentum_signal(month_end_prices(cash, factors), min_months)
     r_cash = panel.daily_returns(cash, _factor_series(factors)).unstack(level=0).sort_index()
+    if dividend_yields is not None and len(dividend_yields):
+        Y = dividend_yields.unstack().reindex(index=r_cash.index, columns=r_cash.columns)
+        r_cash = r_cash + Y.fillna(0.0)
     fut = fut.sort_values("date").reset_index(drop=True)
     fdays = pd.DatetimeIndex(fut["date"].unique()).sort_values()
     ban_by_day = ban.groupby("date")["symbol"].apply(set).to_dict() if len(ban) else {}
@@ -168,6 +176,9 @@ def build(cash: pd.DataFrame, fut: pd.DataFrame, factors: pd.Series, ban: pd.Dat
         days_t = fdays[lo:hi]
         rday = roll_day(days_t, contracts.loc[W + L, "near"].min()) if W + L else day1
         rF = rolled_returns(window, contracts.loc[W + L], days_t, rday, factors)
+        banned_roll = sorted(set(W + L) & ban_by_day.get(rday, set()))
+        if ban_on_roll and banned_roll:
+            rF.loc[rF.index > rday, banned_roll] = 0.0
         rc = r_cash.loc[(r_cash.index > day0) & (r_cash.index <= day1)]
         c0 = r_cash.index[r_cash.index <= day0]
         traded0 = r_cash.loc[c0[-1]] if len(c0) and (day0 - c0[-1]).days <= 3 else pd.Series(dtype=float)
@@ -187,9 +198,10 @@ def build(cash: pd.DataFrame, fut: pd.DataFrame, factors: pd.Series, ban: pd.Dat
         hold["FL"]["weights"][me_t] = wC
         hold["FL"]["returns"][me_t] = mC
         counts[me_t] = {"with_futures": int(len(contracts)), "universe": int(len(s)), "winners": len(W),
-                        "losers": len(L), "kept_out_by_ban": blocked,
+                        "losers": len(L), "kept_out_by_ban": blocked, "held_banned_on_roll_day": len(banned_roll),
                         "cash_winners": len(Wc), "roll_day": rday}
-        prev = {"W": W, "L": L}
+        closed = set(banned_roll) if ban_on_roll else set()
+        prev = {"W": [x for x in W if x not in closed], "L": [x for x in L if x not in closed]}
 
     d = pd.DataFrame({k: pd.concat(v) for k, v in daily.items()}).sort_index()
     m = pd.DataFrame.from_dict(monthly, orient="index").sort_index()

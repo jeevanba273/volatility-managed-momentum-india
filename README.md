@@ -1,6 +1,6 @@
 # Volatility-managed momentum in India
 
-Code for the paper *Can Volatility Management Tame Momentum Crashes in India? Real-Time Evidence with Trading Costs and Short-Sale Limits* (Jeevan B A).
+Code for the paper *Can Volatility Management Tame Momentum Crashes in India? Real-Time Evidence from a Tradable Futures Book* (Jeevan B A).
 
 The study scales the Indian momentum factor by its forecast volatility, estimates every parameter in real time, charges Indian trading costs and compares tradability tiers: the IIMA long-short factor, big winners minus big losers, long-only big winners with and without a Nifty 50 hedge, and momentum portfolios rebuilt from NSE files among the stocks with single-stock futures (long-short in futures, long-only in cash, and hedged). It also compares eleven variance forecasts by their economic value, dissects momentum crashes and applies the rule to the Nifty200 Momentum 30 index.
 
@@ -15,7 +15,7 @@ The data are public but are not redistributed here. `scripts/run_all.sh` downloa
 | India VIX | Yahoo Finance (`^INDIAVIX`) | India VIX extension |
 | Current Nifty 500 constituents and their monthly prices | NSE Indices list and Yahoo Finance | Turnover estimate |
 | Daily bhavcopies for the cash market and equity derivatives, and the derivatives ban lists, November 2001 to December 2025 | NSE archive, <https://nsearchives.nseindia.com> | Stock-level tiers |
-| Symbol changes and corporate actions (splits, bonuses, demergers, rights issues) | NSE archive and NSE corporate filings | Stock-level tiers |
+| Symbol changes and corporate actions (splits, bonuses, demergers, rights issues, dividends) | NSE archive and NSE corporate filings | Stock-level tiers; dividends for the cash tiers in a robustness check |
 | Daily closes of the stocks held in the futures tier | Yahoo Finance | Independent check of the adjusted stock returns |
 
 `data/manifest.json` records the SHA-256 checksum of each IIMA release archive. Stage 01 stops if a downloaded archive does not match, because the library revises its history at each release and the results would then differ from the paper. The statutory trading charges (securities transaction tax, stamp duty, exchange and regulator fees) are in `configs/cost_schedule.csv`, with sources in `docs/cost_schedule_notes.md`.
@@ -53,9 +53,9 @@ bash scripts/run_all.sh
 | 07 | `07_run_study.py` | Forecasts, weights, returns and evaluation for every tier in `results/` and `results/eval/` |
 | 08 | `08_replication.py` | Original-form replication, `results/eval/replication.parquet` |
 | 09 | `09_crash_vix.py` | Crash anatomy and India VIX, `results/crash/` and `results/vix/` |
-| 10 | `10_robustness.py` | Robustness checks, `results/robust/` |
+| 10 | `10_robustness.py` | Robustness checks, `results/robust/`, including the futures tier with no roll for stocks in the ban period, the cash tiers with dividends and dearer borrowing, and the minimum capital for one contract per stock |
 | 11 | `11_external_check.py` | `results/nse/external_check.json`: adjusted stock returns compared with Yahoo Finance closes, and the futures-tier result recomputed with them |
-| 12 | `12_inference_extra.py` | `results/eval/inference_extra.json`, `terciles.parquet`: Sharpe-ratio intervals, basic bootstrap, gain at optimal leverage, returns by forecast volatility |
+| 12 | `12_inference_extra.py` | `results/eval/inference_extra.json`, `size_study.json`, `mechanism.json`, `terciles.parquet`: Sharpe-ratio intervals, one-sided and basic bootstrap tests, the size of the tests under an imposed null with calibrated p-values, tests against the constant exposure, the gain over it split by leg, gain at optimal leverage, returns by forecast volatility |
 | 13 | `13_tables_figures.py` | LaTeX tables in `paper/tables/` and figures in `paper/figures/` |
 
 Every number in the paper comes from these outputs. Stages depend on earlier ones: stage 10 and stage 11 read `results/nse/spreads_monthly.parquet` from stage 06, stage 11 caches the Yahoo Finance closes it downloads in `data/raw/yahoo_check/`, and stage 13 needs the output of the whole of stage 10 (not only of the steps chosen with `--only`). The configuration that fixes the sample, the headline specification and the cost scenarios is `configs/default.yaml`.

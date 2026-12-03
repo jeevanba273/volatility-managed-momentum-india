@@ -106,3 +106,46 @@ def test_zero_return_dates_are_demergers_and_rights_issues():
                       "kind": ["arrangement", "none", "rights"], "ratio": [1.0, 1.0, 1.0]})
     assert list(CA.zero_return_dates(a)) == [("M&MFIN", pd.Timestamp("2020-07-22")),
                                              ("TRIVENI", pd.Timestamp("2011-05-03"))]
+
+
+@pytest.mark.parametrize("subject, face, amount", [
+    ("Interim Dividend - Rs 5 Per Share", "10", 5.0),
+    ("Annual General Meeting/Dividend - Re 0.50 Per Share", "1", 0.5),
+    ("Annual General Meeting And Dividend Rs.2.50/- Per Share", "10", 2.5),
+    ("AGM/Div-Rs.3/- Per Sh", "10", 3.0),
+    ("AGM/Dividend-30%", "10", 3.0),           # a percentage of face value
+    ("Dividend - 25%", "2", 0.5),
+    ("Final Dividend - Rs 3 Per Share And Special Dividend - Rs 1 Per Share", "10", 4.0),
+    ("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Rs 2/- Per Share", "10", None),
+    ("Bonus 1:1", "10", None),
+    ("Annual General Meeting", "10", None),
+    ("Dividend", "10", None),                  # no amount
+    ("AGM/Fin Div-Rs10 Per Sh", "10", 10.0),   # amount glued to the currency
+    ("Interim Dividend Rs - 2 Per Share", "10", 2.0),
+])
+def test_parse_dividend(subject, face, amount):
+    got = CA.parse_dividend(subject, face)
+    assert got == (pytest.approx(amount) if amount is not None else None)
+
+
+def test_dividend_yields_use_the_raw_previous_close_on_the_first_trading_day_from_the_ex_date():
+    cash = pd.DataFrame({"date": pd.to_datetime(["2010-03-04", "2010-03-08", "2010-03-09"]),
+                         "symbol": "ABC", "close": [100.0, 95.0, 96.0], "prev_close": [99.0, 100.0, 95.0]})
+    div = pd.DataFrame({"symbol": ["ABC", "XYZ"], "ex_date": pd.to_datetime(["2010-03-06", "2010-03-06"]),
+                        "amount": [5.0, 1.0]})
+    y = CA.dividend_yields(cash, div)
+    # ex-date falls on a Saturday: the yield lands on Monday 8 March, over that day's previous close (100)
+    assert y.loc[(pd.Timestamp("2010-03-08"), "ABC")] == pytest.approx(0.05)
+    assert len(y) == 1  # XYZ does not trade
+
+
+def test_a_large_dividend_yield_needs_the_opening_price_to_confirm_it():
+    cash = pd.DataFrame({"date": pd.to_datetime(["2012-07-16", "2012-07-17", "2012-07-16", "2012-07-17"]),
+                         "symbol": ["BIG", "BIG", "ODD", "ODD"], "open": [100.0, 62.0, 100.0, 99.0],
+                         "close": [100.0, 61.0, 100.0, 100.0], "prev_close": [100.0, 100.0, 100.0, 100.0]})
+    div = pd.DataFrame({"symbol": ["BIG", "ODD"], "ex_date": pd.to_datetime(["2012-07-17", "2012-07-17"]),
+                        "amount": [40.0, 40.0]})
+    y = CA.dividend_yields(cash, div)
+    # BIG opens 38% lower, which confirms a 40% yield; ODD opens 1% lower, so its 40% record is not used
+    assert y.loc[(pd.Timestamp("2012-07-17"), "BIG")] == pytest.approx(0.40)
+    assert (pd.Timestamp("2012-07-17"), "ODD") not in y.index

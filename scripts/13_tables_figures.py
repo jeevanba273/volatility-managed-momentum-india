@@ -31,6 +31,8 @@ def load_results(cfg: dict) -> dict:
         "perf": {t: pd.read_parquet(ev / f"perf_{t}.parquet") for t in tiers},
         "tests": {t: pd.read_parquet(ev / f"tests_{t}.parquet") for t in tiers},
         "breakeven": {t: pd.read_parquet(ev / f"breakeven_{t}.parquet")["breakeven_one_way"] for t in tiers},
+        "breakeven_zero": {t: pd.read_parquet(ev / f"breakeven_zero_{t}.parquet")["breakeven_zero_sharpe"]
+                           for t in tiers},
         "returns": {t: pd.read_parquet(RES / f"returns_{t}.parquet") for t in tiers},
         "snooping": {t: _json(ev / f"snooping_{t}.json") for t in tiers},
         "accuracy": pd.read_parquet(ev / "accuracy_tier1.parquet"),
@@ -50,11 +52,14 @@ def load_results(cfg: dict) -> dict:
         "inference_extra": _json(ev / "inference_extra.json"),
         "terciles": pd.read_parquet(ev / "terciles.parquet"),
         "mechanism": _json(ev / "mechanism.json"),
+        "size_study": _json(ev / "size_study.json"),
+        "minimum_capital": _json(rb / "stock_minimum_capital.json"),
         "robust": {k: pd.read_parquet(rb / f"{k}.parquet") for k in
                    ("target_cap", "rebalance_refit", "costs_turnover", "subperiods", "drift_headline",
                     "no_survivorship", "index_managed", "singh", "stock_dm_late", "stock_cost_stress",
                     "stock_value_weighted", "stock_margin", "first_run",
-                    "stock_construction", "stock_cap1", "stock_raw_zero_return") if (rb / f"{k}.parquet").exists()}
+                    "stock_construction", "stock_cap1", "stock_raw_zero_return", "stock_ban_roll",
+                    "stock_cash_dividends") if (rb / f"{k}.parquet").exists()}
                   | {"drift": _json(rb / "drift.json"), "momentum_index": _json(rb / "momentum_index.json"),
                      "singh_states": _json(rb / "singh_states.json")},
     }

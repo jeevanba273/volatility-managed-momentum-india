@@ -1,0 +1,28 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Stock-level tiers: the late Daniel--Moskowitz rule and the cash tiers}\label{tab:rob_stock_other}
+\begin{threeparttable}
+\begin{tabular}{lllrrrrrr}
+\toprule
+Tier & Strategy & Variant & SR & SR unm. & $\Delta$CE & MDD & $p$(SR) & $N$ \\
+\midrule
+\multicolumn{9}{l}{\emph{Real-time Daniel--Moskowitz, over the years it exists}} \\
+Tier F & Daniel--Moskowitz dynamic & 2011-01 to 2025-12 & 0.31 & 0.14 & 6.6 & $-$5.0 & 0.464 & 180 \\
+Tier F & RV, 126 days & 2011-01 to 2025-12 & 0.35 & 0.14 & 5.9 & $-$32.9 & 0.039 & 180 \\
+Tier FL & Daniel--Moskowitz dynamic & 2011-01 to 2025-12 & 0.34 & 0.39 & 2.8 & $-$9.5 & 0.621 & 180 \\
+Tier FL & RV, 126 days & 2011-01 to 2025-12 & 0.34 & 0.39 & 2.0 & $-$33.2 & 0.476 & 180 \\
+Tier FH & Daniel--Moskowitz dynamic & 2012-01 to 2025-12 & $-$0.20 & 0.15 & $-$5.6 & $-$48.4 & 0.014 & 168 \\
+Tier FH & RV, 126 days & 2012-01 to 2025-12 & 0.12 & 0.15 & $-$1.1 & $-$32.3 & 0.561 & 168 \\
+\multicolumn{9}{l}{\emph{Long-only and hedged winners with dividends}} \\
+Tier FL & RV, 126 days & headline rule & 0.50 & 0.59 & 0.5 & $-$32.0 & 0.232 & 204 \\
+Tier FL & RV, 126 days & borrowing at cash + 6\% & 0.50 & 0.59 & 0.5 & $-$32.0 & 0.231 & 204 \\
+Tier FL & RV, 126 days & exposure capped at 1 & 0.50 & 0.59 & 0.5 & $-$32.0 & 0.237 & 204 \\
+Tier FH & RV, 126 days & headline rule & 0.24 & 0.28 & $-$1.0 & $-$29.9 & 0.390 & 204 \\
+Tier FH & RV, 126 days & borrowing at cash + 6\% & 0.14 & 0.28 & $-$2.2 & $-$32.6 & 0.007 & 204 \\
+Tier FH & RV, 126 days & exposure capped at 1 & 0.28 & 0.28 & 0.0 & $-$24.5 & 0.959 & 204 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Stock-level tiers, after costs. First panel: the real-time Daniel--Moskowitz rule from the first January in which it can be estimated, with Barroso--Santa-Clara scaling over the same months. Its average exposure is 0.08 (tier F), 0.17 (tier FL), 0.97 (tier FH). Second panel: tiers FL and FH rebuilt with the dividends in the exchange's corporate-action records added to the cash returns on their ex-dates (about 1.4\% a year for the winners; the main tables use price returns); with borrowing for exposure above one at six percentage points over the cash rate instead of one; and with exposure capped at 1, so that nothing is borrowed. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

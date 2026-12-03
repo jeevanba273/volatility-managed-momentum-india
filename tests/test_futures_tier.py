@@ -159,6 +159,44 @@ def test_ban_on_the_formation_day_keeps_a_new_winner_out():
     assert out["counts"].loc[jan, "kept_out_by_ban"] == 1  # S5 is mid-ranked and would not have entered
 
 
+def test_a_held_stock_banned_on_the_roll_day_cannot_be_rolled():
+    # Feb 2004: the near contract expires on Thursday 26 Feb, so the roll day is 25 Feb. S9 (a winner) is in the
+    # ban period that day; the exchange then allows no new position in the next contract, so the position is
+    # closed at the roll and earns nothing for the rest of the month.
+    cash, fut, rf, mkt = _synthetic()
+    ban = pd.DataFrame({"date": [pd.Timestamp("2004-02-25")], "symbol": ["S9"]})
+    kw = dict(rf_daily=rf, market_excess_daily=mkt, start="2004-01", end="2004-03", beta_window=10)
+    base = FT.build(cash, fut, NO_FACTORS, ban=ban, **kw)
+    out = FT.build(cash, fut, NO_FACTORS, ban=ban, ban_on_roll=True, **kw)
+    feb = pd.Timestamp("2004-02-29")
+    n_all = len(pd.bdate_range("2004-02-01", "2004-02-29"))
+    n_to_roll = len(pd.bdate_range("2004-02-01", "2004-02-25"))
+    growth = lambda i, n: (1 + 0.0002 * i) ** n - 1  # noqa: E731
+    lo = np.mean([growth(i, n_all) for i in (0, 1, 2)])
+    w_base = np.mean([growth(i, n_all) for i in (7, 8, 9)])
+    w_ban = np.mean([growth(7, n_all), growth(8, n_all), growth(9, n_to_roll)])
+    assert base["monthly"].loc[feb, "F"] == pytest.approx(w_base - lo)  # by default the ban on the roll is ignored
+    assert out["monthly"].loc[feb, "F"] == pytest.approx(w_ban - lo)
+    assert base["counts"].loc[feb, "held_banned_on_roll_day"] == 1 and out["counts"].loc[feb, "held_banned_on_roll_day"] == 1
+
+
+def test_dividends_add_to_the_cash_winners_but_not_to_the_futures_book():
+    cash, fut, rf, mkt = _synthetic()
+    kw = dict(ban=pd.DataFrame(columns=["date", "symbol"]), rf_daily=rf, market_excess_daily=mkt, start="2004-01",
+              end="2004-03", beta_window=10)
+    y = pd.Series([0.03], index=pd.MultiIndex.from_tuples([(pd.Timestamp("2004-02-10"), "S9")], names=["date", "symbol"]))
+    base = FT.build(cash, fut, NO_FACTORS, **kw)
+    out = FT.build(cash, fut, NO_FACTORS, dividend_yields=y, **kw)
+    feb = pd.Timestamp("2004-02-29")
+    n_all = len(pd.bdate_range("2004-02-01", "2004-02-29"))
+    g = lambda i: (1 + 0.0002 * i) ** n_all - 1  # noqa: E731
+    # total return on the ex-date: the price return plus the dividend over the previous close
+    s9 = (1 + 0.0018) ** (n_all - 1) * (1 + 0.0018 + 0.03) - 1
+    rf_feb = (1.0001) ** n_all - 1
+    assert out["monthly"].loc[feb, "FL"] == pytest.approx(np.mean([g(7), g(8), s9]) - rf_feb)
+    assert out["monthly"].loc[feb, "F"] == pytest.approx(base["monthly"].loc[feb, "F"])  # futures prices net of it
+
+
 def test_buy_and_hold_with_weights():
     r = pd.DataFrame({"A": [0.1], "B": [-0.1]}, index=pd.to_datetime(["2004-02-02"]))
     daily, _ = FT.buy_and_hold(r, pd.Series({"A": 0.75, "B": 0.25}))

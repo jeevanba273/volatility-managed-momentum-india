@@ -49,3 +49,14 @@ def test_drift_report_keys():
     assert set(rep) == {"corr_daily", "corr_monthly", "mean_diff_ann", "te_ann", "n_days", "start", "end"}
     assert rep["n_days"] == 550 and rep["corr_daily"] > 0.99
     assert rep["end"] == str(idx[549].date())
+
+
+def test_minimum_capital_holds_one_contract_of_every_stock_at_the_month_s_exposure():
+    idx = pd.to_datetime(["2014-12-31", "2016-06-30"])
+    counts = pd.DataFrame({"winners": [50, 40], "losers": [60, 40]}, index=idx)
+    w = pd.Series([0.5, 2.0], index=idx)
+    floors = {"2004-02-23": 2e5, "2015-10-30": 5e5}  # minimum contract value, rupees, from each date
+    c = RB.minimum_capital(counts, w, floors)
+    # equal weights: each stock gets w/n of capital, so capital >= floor * n / w for the larger leg
+    assert c.loc["2014-12-31"] == pytest.approx(2e5 * 60 / 0.5)
+    assert c.loc["2016-06-30"] == pytest.approx(5e5 * 40 / 2.0)

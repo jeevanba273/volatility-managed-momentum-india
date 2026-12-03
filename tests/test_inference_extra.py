@@ -151,6 +151,47 @@ def test_size_study_rejects_about_as_often_as_the_nominal_level_under_the_null()
         assert out[k]["reject_05_up"] + out[k]["reject_05_down"] == pytest.approx(out[k]["reject_05"])
 
 
+def test_calibrated_p_is_the_share_of_null_p_values_at_or_below_the_observed_one():
+    null = np.array([0.001, 0.004, 0.02, 0.03, 0.2, 0.5, 0.6, 0.7, 0.8])
+    # (1 + number of null p-values <= observed) / (number of null p-values + 1)
+    assert T.calibrated_p(0.02, null) == pytest.approx((1 + 3) / 10)
+    assert T.calibrated_p(0.0001, null) == pytest.approx(1 / 10)
+    assert T.calibrated_p(0.99, null) == pytest.approx(1.0)
+
+
+def test_size_study_keeps_the_null_p_values_and_calibrates_observed_ones():
+    rng = np.random.default_rng(9)
+    u = pd.Series(rng.normal(0.01, 0.05, 240), index=IDX)
+    x = 0.8 * u + pd.Series(rng.normal(0.0, 0.02, 240), index=IDX)
+    out = T.size_study(x, u, outer=40, inner=99, seed=2, observed={"studentised": 0.167, "one_sided": 0.007})
+    for k in ("studentised", "basic", "one_sided"):
+        assert len(out[k]["null_p"]) == 40
+        # the rejection rate is the share of null p-values at or below the level
+        assert out[k]["reject_05"] == pytest.approx(np.mean(np.array(out[k]["null_p"]) <= 0.05))
+    assert out["calibrated"]["one_sided"] == pytest.approx(T.calibrated_p(0.007, out["one_sided"]["null_p"]))
+    assert out["calibrated"]["studentised"] == pytest.approx(T.calibrated_p(0.167, out["studentised"]["null_p"]))
+    assert "basic" not in out["calibrated"]
+
+
+def test_timing_gain_by_leg_splits_the_gain_over_constant_exposure_between_the_legs():
+    rng = np.random.default_rng(5)
+    win = pd.Series(rng.normal(0.01, 0.04, 240), index=IDX)
+    los = pd.Series(rng.normal(0.00, 0.06, 240), index=IDX)
+    w_m = pd.Series(rng.uniform(0.2, 1.8, 240), index=IDX)
+    w_c = pd.Series(0.7, index=IDX)
+    out = PF.timing_gain_by_leg(w_m, w_c, win, los)
+    d = w_m - w_c
+    assert out["winners"]["mean_ann"] == pytest.approx(12 * (d * win).mean())
+    assert out["losers"]["mean_ann"] == pytest.approx(12 * (-d * los).mean())  # short leg: a rally costs
+    assert out["total"]["mean_ann"] == pytest.approx(out["winners"]["mean_ann"] + out["losers"]["mean_ann"])
+    for k in ("winners", "losers", "total"):
+        assert np.isfinite(out[k]["t"]) and out[k]["n"] == 240
+    # a managed weight that is low exactly when losers rally earns its gain on the short leg
+    w_m2 = w_c - 0.5 * np.sign(los)
+    out2 = PF.timing_gain_by_leg(w_m2, w_c, win * 0.0, los)
+    assert out2["losers"]["mean_ann"] > 0 and out2["winners"]["mean_ann"] == pytest.approx(0.0)
+
+
 def test_tail_difference_interval_brackets_the_estimate_and_signs_the_gain():
     rng = np.random.default_rng(4)
     u = pd.Series(rng.standard_t(3, 240) * 0.05, index=IDX)

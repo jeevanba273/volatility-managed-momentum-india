@@ -60,3 +60,14 @@ def index_vol_managed(ex_daily: pd.Series, target_ann: float = 0.12, cap: float 
     net = P.managed_net(g, tv, one_way_cost, 0.0)
     return pd.DataFrame({"index|gross": base, "index|net": base, "managed|gross": g, "managed|net": net,
                          "managed|w": w}).reindex(base.index)
+
+
+def minimum_capital(counts: pd.DataFrame, w: pd.Series, floors: dict) -> pd.Series:
+    """Smallest capital at which every stock of an equally weighted long-short futures book is at least one
+    contract: each stock's position is w / n of capital, so capital must be at least floor * n / w for the leg
+    with more stocks, where `floors` maps the date from which each minimum contract value (rupees) applies."""
+    fl = pd.Series(floors, dtype=float)
+    fl.index = pd.to_datetime(fl.index)
+    floor_t = fl.sort_index().reindex(counts.index.union(fl.index)).ffill().reindex(counts.index)
+    n = counts[["winners", "losers"]].max(axis=1)
+    return (floor_t * n / w.reindex(counts.index)).where(w.reindex(counts.index) > 0)

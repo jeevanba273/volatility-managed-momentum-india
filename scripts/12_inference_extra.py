@@ -3,8 +3,10 @@ interval and a test against zero; the certainty-equivalent gain at optimal lever
 studentised) bootstrap test of the Sharpe-ratio difference; every strategy, including the Cederburg et al.
 combination, against the unmanaged series on the same months; and returns sorted by the headline variance forecast.
 
-Also: left-tail differences with intervals, one-sided tests, the size of the tests under an imposed null, and the
-mean return (of the long-short series and of each leg) in the most volatile third of months.
+Also: left-tail differences with intervals, one-sided tests, the size of the tests under an imposed null with the
+observed p-values calibrated against it (against the unmanaged series and against the constant exposure), the mean
+return (of the long-short series and of each leg) in the most volatile third of months, and the return of the
+managed book over the constant exposure split between the two legs.
 
 Outputs: results/eval/inference_extra.json, terciles.parquet, mechanism.json, size_study.json.
 """
@@ -94,14 +96,28 @@ def main(reps: int = 10000) -> None:
         win = PL.common_months(pd.read_parquet(path).loc[s0:s1])
         out[tier] = {s: strategy_stats(win, s, gamma, reps) for s in STRATEGIES if f"{s}|net" in win}
         # Left tail of BSC against the constant exposure with the same average risk: timing, not lower exposure.
-        out[tier]["bsc_vs_constant_tails"] = T.tail_difference(win["bsc_rv126|net"], win["static_matched|net"], reps=reps)
+        x, s = win["bsc_rv126|net"], win["static_matched|net"]
+        out[tier]["bsc_vs_constant_tails"] = T.tail_difference(x, s, reps=reps)
+        out[tier]["bsc_vs_constant"] = {"p_two_sided": T.sharpe_diff_boot(x, s, reps=reps),
+                                        "p_one_sided": T.sharpe_diff_boot(x, s, reps=reps, alternative="greater")}
         fc = pd.read_parquet(RES / f"forecasts_{tier}.parquet")["rv126"]
         tab = PF.forecast_terciles(win["unmanaged|gross"], fc.reindex(win.index))
         terc.append(tab.assign(tier=tier).rename_axis("tercile").reset_index())
         mech[tier] = mechanism(tier, win, fc, data)
+        legs = leg_returns(tier, data)
+        if legs is not None:
+            mech[tier]["timing_by_leg"] = PF.timing_gain_by_leg(win["bsc_rv126|w"], win["static_matched|w"],
+                                                                 legs["winners"].reindex(win.index),
+                                                                 legs["losers"].reindex(win.index))
         if tier in ("tier1", "F"):
-            size[tier] = T.size_study(win["bsc_rv126|net"], win["unmanaged|net"], outer=500, inner=999)
-            print(tier, "size", json.dumps(size[tier]))
+            u, b = out[tier]["bsc_rv126"], out[tier]["bsc_vs_constant"]
+            size[tier] = T.size_study(x, win["unmanaged|net"], outer=5000, inner=999,
+                                      observed={"studentised": u["p_vs_unmanaged"], "one_sided": u["p_one_sided"]})
+            size[tier]["vs_constant"] = T.size_study(x, s, outer=5000, inner=999, seed=1,
+                                                     observed={"studentised": b["p_two_sided"],
+                                                               "one_sided": b["p_one_sided"]})
+            print(tier, "calibrated", json.dumps(size[tier]["calibrated"]),
+                  json.dumps(size[tier]["vs_constant"]["calibrated"]))
         print(tier, json.dumps({s: {k: round(v, 3) for k, v in d.items() if isinstance(v, float)}
                                 for s, d in out[tier].items()}))
     (RES / "eval" / "inference_extra.json").write_text(json.dumps(out, indent=2) + "\n")

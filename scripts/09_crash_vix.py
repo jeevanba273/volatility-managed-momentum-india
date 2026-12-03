@@ -77,7 +77,7 @@ def crash_part(cfg: dict, data: dict, out: Path) -> None:
     mkt_m = to_monthly(f.MF)
     bear = R.bear_indicator(to_monthly(f.MF + f.RF), 24)
     regs = {name: crash.option_regression(y, mkt_m, bear) for name, y in
-            {"wml": wml_m, "winners": dec.winners, "losers": dec.losers}.items()}
+            {"wml": wml_m, "tier1": dec.winners + dec.losers, "winners": dec.winners, "losers": dec.losers}.items()}
     pd.DataFrame(regs).T.to_parquet(out / "option_regressions.parquet")
     print("crash months:", [d.strftime("%Y-%m") for d in cm])
     print(ep.to_string())

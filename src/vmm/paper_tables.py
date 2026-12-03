@@ -255,7 +255,7 @@ def headline(res: dict) -> str:
             "the unmanaged series scaled, each month, by the ratio of the Barroso--Santa-Clara strategy's past "
             "volatility to its own (real time), which removes leverage on average without timing. The real-time "
             "Daniel--Moskowitz rule needs about eight years of a tier's own history and is reported for the stock "
-            "tiers in Table~\\ref{tab:rob_stock}; the combination needs five years and is not available for tier FH. "
+            "tiers in Table~\\ref{tab:rob_stock_other}; the combination needs five years and is not available for tier FH. "
             "Barroso--Santa-Clara is the headline specification (126-day variance "
             "forecast, 12\\% target, leverage cap of 2); Daniel--Moskowitz and the Cederburg et al.\\ combination are "
             "estimated in real time. SR: annualised Sharpe ratio before (gross) and after (net) trading costs "
@@ -267,8 +267,8 @@ def headline(res: dict) -> str:
             "drawdown (MDD) after costs, per cent. $p$(SR): two-sided studentised circular block bootstrap $p$-value "
             "(block length 6, 10{,}000 resamples) for equal net Sharpe ratios against the unmanaged series, for "
             "every strategy including the combination; $p_1$: the one-sided version of the same test, for a higher "
-            "Sharpe ratio than the unmanaged series (Section~\\ref{sec:results} discusses which of the two is reliable "
-            "here). Alphas against the unmanaged series are in Tables~\\ref{tab:family} and~\\ref{tab:family_futures}.")
+            "Sharpe ratio (Section~\\ref{sec:results} discusses which is reliable here). Alphas are in "
+            "Tables~\\ref{tab:family} and~\\ref{tab:family_futures}.")
     return wrap(rows, header, "lrrrrrrrr", "Headline results by tradability tier", "headline", note,
                 compact=True)
 
@@ -389,18 +389,21 @@ def costs(res: dict) -> str:
             k0, ku = _multipliers(res, t, s)
             cells += [num(k0)] if s == "unmanaged" else [num(k0), num(ku)]
         cells.append(pct(res["breakeven"][t].get("bsc_rv126", np.nan), 2))
+        cells.append(pct(res.get("breakeven_zero", {}).get(t, pd.Series(dtype=float)).get("bsc_rv126", np.nan), 2))
         rows.append(_row(cells))
-    header = _row(["Tier", "Unm.\\ $k_0$", "BSC $k_0$", "BSC $k_u$", "COWY $k_0$", "COWY $k_u$", "BSC one-cost"])
+    header = _row(["Tier", "Unm.\\ $k_0$", "BSC $k_0$", "BSC $k_u$", "COWY $k_0$", "COWY $k_u$", "BSC $=$ unm.",
+                   "BSC SR$=0$"])
     note = ("How much trading costs could rise before the result disappears. $k_0$: the factor by which every cost a "
             "strategy pays in the middle scenario (trades, futures rolls, hedge) can be multiplied before its net "
             "Sharpe ratio reaches zero; $k_u$: the factor at which the managed and unmanaged net Sharpe ratios are "
             "equal ($\\infty$: the managed strategy stays ahead at any cost up to 50 times). Middle-scenario one-way "
             "costs are 0.30\\% (tier 1), 0.10\\% (tiers 2 and 3, cash delivery, and tier F, single-stock futures, "
-            "with rolls at 0.02\\%), each floored by the statutory charges in force in that month. BSC one-cost: "
+            "with rolls at 0.02\\%), each floored by the statutory charges in force in that month. BSC $=$ unm.: "
             "the single one-way cost per unit traded, rolls included, at which the managed and unmanaged net Sharpe "
-            "ratios are equal, in per cent, a conservative measure for the futures tiers because it prices rolls as "
-            "full trades. Out of sample, each tier's evaluation months.")
-    return wrap(rows, header, "lrrrrrr", "Break-even trading costs", "costs", note)
+            "ratios are equal, in per cent; BSC SR$=0$: the single one-way cost at which the managed strategy's net "
+            "Sharpe ratio is zero. Both price the futures rolls as full trades, which is conservative for the "
+            "futures tiers. Out of sample, each tier's evaluation months.")
+    return wrap(rows, header, "lrrrrrrr", "Break-even trading costs", "costs", note)
 
 
 def episodes(res: dict) -> str:
@@ -428,7 +431,7 @@ def episodes(res: dict) -> str:
 
 
 def option_regression(res: dict) -> str:
-    label = {"wml": "WML", "winners": "Winners", "losers": "Losers", "F": "Tier F"}
+    label = {"wml": "WML", "tier1": "Tier 1, held monthly", "winners": "Winners", "losers": "Losers", "F": "Tier F"}
     coefs = ["a0", "a_B", "b0", "b_B", "b_BU"]
     rows = []
     panels = [("Tier 1: IIMA WML, October 1993 to December 2025", res["option_regressions"])]
@@ -445,7 +448,10 @@ def option_regression(res: dict) -> str:
     note = ("Daniel and Moskowitz (2016) regression $R_t = (\\alpha_0 + \\alpha_B I_{B,t-1}) + (\\beta_0 + I_{B,t-1}"
             "(\\beta_B + I_{U,t}\\beta_{B,U}))R_{m,t} + \\varepsilon_t$, monthly to December 2025: $R_{m}$ is the "
             "IIMA market excess return, $I_B$ flags a negative cumulative market return over the past 24 months "
-            "and $I_U$ a positive market excess return in month $t$. Winners and losers as in "
+            "and $I_U$ a positive market excess return in month $t$. WML is the published factor, compounded from its "
+            "daily long--short returns, which rebalance the two sides every day; tier 1, held monthly, is the series "
+            "the paper evaluates, winners plus losers, so its coefficients are the sums of the two leg rows. Winners "
+            "and losers as in "
             "Tables~\\ref{tab:crash_months} and~\\ref{tab:crash_months_futures}. $\\alpha$ in per cent a month. "
             "Newey--West $t$-statistics (6 lags) in parentheses.")
     return wrap(rows, header, "lrrrrrr", "Option-like behaviour of momentum in bear markets", "option_regression",
@@ -544,18 +550,32 @@ def rob_costs_turnover(res: dict) -> str:
     return wrap(rows, header, "ll" + "rr" * len(grid), "Trading costs and turnover", "rob_costs_turnover", note)
 
 
-def rob_subperiods(res: dict) -> str:
-    d = res["robust"]["subperiods"]
+def _subperiod_rows(d: pd.DataFrame, tiers) -> list[str]:
     rows = []
-    for t in [t for t in TIERS if t in set(d.tier)]:
+    for t in [t for t in tiers if t in set(d.tier)]:
         rows.append(_panel(TIER_LABEL[t], 8))
         sub = d[d.tier == t]
         rows += [_row([r.period, SHORT.get(r.strategy, r.strategy), *_hm_cells(r)]) for r in sub.itertuples()]
+    return rows
+
+
+def rob_subperiods(res: dict) -> str:
+    """Sub-periods of the IIMA tiers."""
+    rows = _subperiod_rows(res["robust"]["subperiods"], [t for t in TIERS if t not in STOCK_TIERS])
     header = _row(["Period", "Strategy", *HM_HEAD])
     note = ("After costs. 1994 to 2003 precedes the main evaluation window; only the parameter-free "
-            "Barroso--Santa-Clara scaling is reported there. For the stock-level tiers, the two halves of their "
-            "evaluation window and the window without the 2009 rebound. " + HM_NOTE)
-    return wrap(rows, header, "llrrrrrr", "Sub-periods", "rob_subperiods", note)
+            "Barroso--Santa-Clara scaling is reported there. " + HM_NOTE)
+    return wrap(rows, header, "llrrrrrr", "Sub-periods, IIMA tiers", "rob_subperiods", note, compact=True)
+
+
+def rob_subperiods_stock(res: dict) -> str:
+    """Sub-periods of the stock-level tiers."""
+    rows = _subperiod_rows(res["robust"]["subperiods"], STOCK_TIERS)
+    header = _row(["Period", "Strategy", *HM_HEAD])
+    note = ("After costs. The years 2004 to 2008 precede the evaluation window; 2009 to 2016 and 2017 to 2025 are its "
+            "two halves; the window without the 2009 rebound; and 2004 to 2025, the evaluation window with the "
+            "burn-in years added, for the rules that exist then. " + HM_NOTE)
+    return wrap(rows, header, "llrrrrrr", "Sub-periods, stock-level tiers", "rob_subperiods_stock", note, compact=True)
 
 
 def rob_data(res: dict) -> str:
@@ -618,48 +638,114 @@ def _period_label(p: str) -> str:
             "2006-01_2025-12": "2006-01 to 2025-12"}.get(p, p)
 
 
+def _outer(res: dict) -> str:
+    """The number of pseudo-samples in the size simulation, as printed in the notes."""
+    n = {d.get("outer") for d in res.get("size_study", {}).values() if isinstance(d, dict)}
+    return num(n.pop(), 0) if len(n) == 1 else "--"
+
+
 def inference(res: dict) -> str:
-    """Panel A: tests of equal Sharpe ratios for the headline rule against the unmanaged series. Panel B: the
-    managed strategy's own Sharpe ratio, the value of timing at optimal leverage, and the timing checks."""
+    """Panel A: tests of equal Sharpe ratios for the headline rule against the unmanaged series, with the p-values
+    calibrated by simulation where it was run. Panel B: the managed strategy's own Sharpe ratio, the value of timing
+    at optimal leverage, and the timing checks."""
     ann = math.sqrt(12.0)
+    size = res.get("size_study", {})
     rows = [_panel("Panel A: tests of equal Sharpe ratios, Barroso--Santa-Clara against the unmanaged series", 10)]
     for t in TIERS:
         sn, tn = res["snooping"][t], res["tests"][t].loc[("bsc_rv126", "net")]
         b, lo = sn.get("block_sensitivity", {}), sn.get("leave_2008_09_out", {})
         ex = res.get("inference_extra", {}).get(t, {}).get("bsc_rv126", {})
-        rows.append(_row([TIER_SHORT[t], *[pval(b.get(f"circular_{k}", np.nan)) for k in (3, 6, 12, 24)],
-                          pval(ex.get("p_one_sided", np.nan)), pval(ex.get("p_basic", np.nan)),
-                          pval(tn.get("jk_p", np.nan)), pval(lo.get("sr_diff_boot_p", np.nan)),
+        cal = size.get(t, {}).get("calibrated", {})
+        rows.append(_row([TIER_SHORT[t], pval(b.get("circular_6", np.nan)), pval(cal.get("studentised", np.nan)),
+                          pval(ex.get("p_one_sided", np.nan)), pval(cal.get("one_sided", np.nan)),
+                          *[pval(b.get(f"circular_{k}", np.nan)) for k in (3, 12, 24)],
+                          pval(lo.get("sr_diff_boot_p", np.nan)),
                           _interval(tn["sr_diff_ci_lo"] * ann, tn["sr_diff_ci_hi"] * ann)]))
     rows.append(_panel("Panel B: the managed strategy, the value of timing and the timing checks", 10))
     rows.append(_row(["", "SR", "90\\% interval", "$p$(SR$=0$)", "$\\Delta$CE$^{*}$", "90\\% interval",
-                      "vs constant", "Placebo", "", ""]))
+                      "vs constant", "Cal.", "Placebo", ""]))
     for t in TIERS:
         tn = res["tests"][t].loc[("bsc_rv126", "net")]
-        ex = res.get("inference_extra", {}).get(t, {}).get("bsc_rv126", {})
+        ext = res.get("inference_extra", {}).get(t, {})
+        ex, vc = ext.get("bsc_rv126", {}), ext.get("bsc_vs_constant", {})
+        cal = size.get(t, {}).get("vs_constant", {}).get("calibrated", {})
         rows.append(_row([TIER_SHORT[t], num(ex.get("sharpe", np.nan)), _interval(ex.get("sharpe_lo"), ex.get("sharpe_hi")),
                           pval(ex.get("p_zero", np.nan)), pct(ex.get("ce_opt", np.nan)),
                           _interval(ex.get("ce_opt_lo"), ex.get("ce_opt_hi"), pct),
-                          pval(tn.get("static_boot_p", np.nan)), pval(tn.get("placebo_p", np.nan)), "", ""]))
-    header = _row(["Tier", "$b=3$", "$b=6$", "$b=12$", "$b=24$", "One-sided", "Basic", "JK", "No 08--09",
-                   "90\\% interval"])
+                          pval(vc.get("p_one_sided", np.nan)), pval(cal.get("one_sided", np.nan)),
+                          pval(tn.get("placebo_p", np.nan)), ""]))
+    header = _row(["Tier", "2-sided", "Cal.", "1-sided", "Cal.", "$b=3$", "$b=12$", "$b=24$",
+                   "No 08--09", "90\\% interval"])
     note = ("Barroso--Santa-Clara scaling (126-day forecast) after costs, each tier's evaluation months. Panel A: "
-            "$b=3$ to $b=24$, two-sided studentised circular block bootstrap $p$-values for equal Sharpe ratios with "
-            "block length $b$ months ($b=6$ is the pre-specified test); One-sided, the studentised test with "
-            "$b=6$ for a higher Sharpe ratio, the only one of these tests with close to nominal size in a simulation "
-            "calibrated to these data (Section~\\ref{sec:results}); Basic, the two-sided basic (not studentised) block "
-            "bootstrap; JK, the Jobson--Korkie test with Memmel's correction, which assumes normal returns; No "
-            "08--09, the pre-specified test with January 2008 to "
-            "December 2009 left out; 90\\% interval, percentile interval for the annualised Sharpe-ratio "
-            "difference. Panel B: SR, the managed strategy's net Sharpe ratio with a 90\\% percentile interval and "
-            "a two-sided bootstrap $p$-value for a zero Sharpe ratio; $\\Delta$CE$^{*}$, the certainty-equivalent "
-            "gain at optimal leverage, per cent a year, with a 90\\% percentile interval; vs constant, two-sided "
-            "bootstrap $p$-value against the volatility-matched constant exposure, which isolates timing from "
-            "lower average risk; Placebo, the share of circular shifts of the weights (12 months up to the sample "
-            "length less 12) whose gross Sharpe ratio is at least the actual one; neighbouring shifts are highly "
-            "dependent, and the smallest attainable value is one over the number of shifts plus one. 10{,}000 resamples, "
-            "block length 6, throughout.")
+            "2-sided, the pre-specified studentised circular block bootstrap test of equal Sharpe ratios (block "
+            "length 6 months); 1-sided, the same test against a higher Sharpe ratio for the managed strategy; "
+            f"Cal., each $p$-value calibrated by simulation for tiers 1 and F: the share of {_outer(res)} pseudo-samples, "
+            "drawn by block bootstrap from the two series after the null of equal Sharpe ratios is imposed, whose "
+            "$p$-value is at or below the observed one (Section~\\ref{sec:method}); $b=3$ to $b=24$, the two-sided "
+            "test with other block lengths; No 08--09, "
+            "the two-sided test with January 2008 to December 2009 left out; 90\\% interval, percentile interval "
+            "for the annualised Sharpe-ratio difference. Panel B: SR, the managed strategy's net Sharpe ratio with "
+            "a 90\\% percentile interval and a two-sided bootstrap $p$-value for a zero Sharpe ratio; "
+            "$\\Delta$CE$^{*}$, the certainty-equivalent gain at optimal leverage, per cent a year, with a 90\\% "
+            "percentile interval; vs constant, one-sided studentised bootstrap $p$-value against the "
+            "volatility-matched constant exposure, which isolates timing from lower average risk, with its "
+            "calibrated value (Cal.); Placebo, the share of circular shifts of the weights (12 months up to the "
+            "sample length less 12) whose gross Sharpe ratio is at least the actual one (smallest attainable value: "
+            "one over the number of shifts plus one). 10{,}000 resamples, block length 6, throughout.")
     return wrap(rows, header, "lrrrrrrrrc", "Inference for the headline rule", "inference", note, compact=True)
+
+
+def timing(res: dict) -> str:
+    """Sharpe ratios of the unmanaged series, the constant exposure with the same average risk and the headline
+    rule, and the return of the headline rule over the constant exposure split between the two legs."""
+    rows = []
+    for t in TIERS:
+        ext = res.get("inference_extra", {}).get(t, {})
+        legs = res.get("mechanism", {}).get(t, {}).get("timing_by_leg")
+        cells = [num(ext.get(s, {}).get("sharpe", np.nan)) for s in ("unmanaged", "static_matched", "bsc_rv126")]
+        vc = ext.get("bsc_vs_constant", {})
+        cells += [pval(vc.get("p_one_sided", np.nan)), pval(vc.get("p_two_sided", np.nan))]
+        for k in ("total", "winners", "losers"):
+            cells += [pct(legs[k]["mean_ann"]), tstat(legs[k]["t"])] if legs else ["--", ""]
+        rows.append(_row([TIER_SHORT[t], *cells]))
+    header = _row(["Tier", "Unm.", "Constant", "BSC", "$p_1$", "$p_2$", "Timing", "", "Winners", "", "Losers", ""])
+    note = ("Net Sharpe ratios of the unmanaged series, of a constant exposure set so that its volatility matches the "
+            "managed strategy's over the evaluation months, and of Barroso--Santa-Clara scaling (126-day forecast); "
+            "$p_1$, one-sided studentised bootstrap $p$-value for a higher Sharpe ratio of BSC than of the constant "
+            "exposure (block length 6, 10{,}000 resamples), and $p_2$ the two-sided version, which is mis-sized here "
+            "(Table~\\ref{tab:size}). Timing: the mean gross return, per cent a year, of BSC "
+            "over the constant exposure, $(w_t-c)(W_t-L_t)$ with $w_t$ the managed and $c$ the constant exposure and "
+            "$W_t$ and $L_t$ the winner and loser legs, with its Newey--West $t$-statistic (6 lags); Winners and "
+            "Losers split it into $(w_t-c)W_t$ and $-(w_t-c)L_t$, the part earned on each leg (legs as in "
+            "Table~\\ref{tab:mechanism}, where the data give them). The split ignores the drift of the legs within "
+            "the month, so its total differs slightly from the actual difference in gross returns.")
+    return wrap(rows, header, "lrrrrrrrrrrr", "Timing or holding less?", "timing", note, compact=True)
+
+
+def size(res: dict) -> str:
+    """Rejection rates of the tests of equal Sharpe ratios under an imposed null, from the simulation."""
+    rows = []
+    for title, get in (("Against the unmanaged series", lambda d: d),
+                       ("Against the constant exposure with the same average risk", lambda d: d.get("vs_constant", {}))):
+        rows.append(_panel(title, 8))
+        for t in ("tier1", "F"):
+            d = get(res.get("size_study", {}).get(t, {}))
+            if not d:
+                continue
+            st, on, ba = d.get("studentised", {}), d.get("one_sided", {}), d.get("basic", {})
+            rows.append(_row([TIER_SHORT[t], *[pct(st.get(k, np.nan)) for k in ("reject_05", "reject_10",
+                                                                              "reject_05_up", "reject_05_down")],
+                              pct(on.get("reject_05", np.nan)), pct(on.get("reject_10", np.nan)),
+                              pct(ba.get("reject_05", np.nan))]))
+    header = _row(["Tier", "5\\%", "10\\%", "5\\%, up", "5\\%, down", "5\\%", "10\\%", "Basic, 5\\%"])
+    note = ("Share of pseudo-samples, per cent, in which each test rejects equal Sharpe ratios at the stated level. "
+            "The null is imposed by shifting the mean of the managed series so that its Sharpe ratio equals the "
+            f"other one's; {_outer(res)} pseudo-samples are drawn from the two series by circular block bootstrap (block "
+            "length 6), and each test is run on each with 999 resamples. Columns 2 to 5: the two-sided studentised "
+            "test, with its rejections at 5\\% split by whether the managed series had the higher (up) or lower "
+            "(down) Sharpe ratio; columns 6 and 7: the one-sided studentised test for a higher Sharpe ratio of the "
+            "managed series; last column: the two-sided basic bootstrap test.")
+    return wrap(rows, header, "lrrrrrrr", "Size of the tests in data like these", "size", note, compact=True)
 
 
 def tails(res: dict) -> str:
@@ -668,24 +754,23 @@ def tails(res: dict) -> str:
               ("Against the constant exposure with the same average risk", lambda ex: ex.get("bsc_vs_constant_tails")))
     rows = []
     for title, get in panels:
-        rows.append(_panel(title, 7))
+        rows.append(_panel(title, 5))
         for tier in TIERS:
             d = get(res.get("inference_extra", {}).get(tier, {}))
             if not d:
                 continue
-            cells = []
-            for k in ("cvar5", "worst", "mdd"):
-                cells += [pct(d[k]["diff"]), _interval(d[k]["ci"][0], d[k]["ci"][1], pct)]
+            cells = [pct(d["cvar5"]["diff"]), _interval(d["cvar5"]["ci"][0], d["cvar5"]["ci"][1], pct),
+                     pct(d["worst"]["diff"]), pct(d["mdd"]["diff"])]
             rows.append(_row([TIER_SHORT[tier], *cells]))
-    header = _row(["Tier", "ES", "90\\% interval", "Worst", "90\\% interval", "MDD", "90\\% interval"])
+    header = _row(["Tier", "ES", "90\\% interval", "Worst", "MDD"])
     note = ("Barroso--Santa-Clara scaling (126-day forecast) after costs, minus the unmanaged series (first panel) "
             "or minus the constant exposure with the same average risk (second panel), each tier's evaluation months, "
             "percentage points; positive means a smaller left tail. ES: expected shortfall, the mean of the worst "
-            "5\\% of months; Worst: worst month; MDD: maximum drawdown. Intervals: percentile circular block bootstrap "
-            "(block length 6, 10{,}000 resamples, months resampled jointly). The maximum drawdown depends on the "
-            "order of returns, which the bootstrap keeps only within blocks, so its intervals are rough and need not "
-            "contain the estimate.")
-    return wrap(rows, header, "lrrrrrr", "Do the rules tame crashes? Left-tail differences", "tails", note,
+            "5\\% of months, with a percentile circular block bootstrap interval (block length 6, 10{,}000 "
+            "resamples, months resampled jointly); Worst: worst month; MDD: maximum drawdown. The worst month is a "
+            "sample extreme and the drawdown depends on the order of returns, which the block bootstrap breaks, so "
+            "the bootstrap is not valid for them and they are shown without intervals.")
+    return wrap(rows, header, "lrrrr", "Do the rules tame crashes? Left-tail differences", "tails", note,
                 compact=True)
 
 
@@ -772,7 +857,7 @@ def nse_data(res: dict) -> str:
             "opening price confirms them; and, before 2006 only, opening gaps within 5\\% of a standard split or "
             "bonus ratio. From 2017 NSE often reports the change in open interest unadjusted, so the futures reading "
             "shows no adjustment on most later ex-dates and records take over. Stocks with futures at a month-end: "
-            f"{num(sw['min'], 0)} to {num(sw['max'], 0)} (median {num(sw['median'], 1)}); stocks per leg: median "
+            f"{num(sw['min'], 0)} to {num(sw['max'], 0)} (median {float(sw['median']):g}); stocks per leg: median "
             f"{num(leg['winners_median'], 0)} winners and {num(leg['losers_median'], 0)} losers. The monthly tier F "
             f"return correlates {num(s['corr_F_with_iima_tier1'])} with the IIMA WML factor and "
             f"{num(s['corr_F_with_iima_tier2'])} with its big-stock long--short over {s['first'][:7]} to "
@@ -804,11 +889,9 @@ def rob_singh(res: dict) -> str:
 
 
 def rob_stock(res: dict) -> str:
+    """Tier F: costs from spread estimates, weights, leg sizes, raw prices, the exposure cap, margin and the ban."""
     rb = res["robust"]
-    rows = [_panel("Real-time Daniel--Moskowitz, over the years it exists", 9)]
-    for r in rb["stock_dm_late"].itertuples():
-        rows.append(_row([TIER_SHORT[r.tier], STRAT_LABEL[r.strategy], r.window.replace("..", " to "), *_hm_cells(r)]))
-    rows.append(_panel("Tier F, costs: statutory charges plus the measured high--low half-spread", 9))
+    rows = [_panel("Tier F, costs: statutory charges plus the measured high--low half-spread", 9)]
     for r in rb["stock_cost_stress"].itertuples():
         med = "" if _missing(r.median_one_way) else f" ({pct(r.median_one_way, 2)})"
         costs = {"statutory + CS half-spread": "CS clipped", "statutory + AR half-spread": "AR clipped",
@@ -834,33 +917,67 @@ def rob_stock(res: dict) -> str:
         rows.append(_panel("Tier F, margin held in cash that earns nothing", 9))
         for r in rb["stock_margin"].itertuples():
             rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], f"{pct(r.margin, 0)}\\% margin", *_hm_cells(r)]))
+    ban_note = ""
+    if "stock_ban_roll" in rb:
+        rows.append(_panel("Tier F, no roll for a stock in the derivatives ban period", 9))
+        for r in rb["stock_ban_roll"].itertuples():
+            rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], "ban on the roll day", *_hm_cells(r)]))
+        r0 = rb["stock_ban_roll"].iloc[0]
+        ban_note = (f" Ban on the roll day: a held stock in the ban period on the roll day is closed at the roll and "
+                    f"held in cash for the rest of the month, as the exchange allows no new position in the next "
+                    f"contract during a ban; this happens in {int(r0['closed']):,} of the {int(r0['held']):,} stock-months "
+                    f"held in the rebuilt book, in {int(r0['months_with_closure'])} months.").replace(",", "{,}")
     header = _row(["Tier", "Strategy", "Variant", *HM_HEAD])
+    note = ("Tier F, after costs. Costs: each month's one-way cost set to the statutory futures charges plus the "
+            "median half-spread of the stocks traded, measured in the trading month on the near-month futures with "
+            "the estimator of Corwin and Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo "
+            "(2017, AR), from daily close, high and low prices, with negative two-day estimates set to zero before "
+            "averaging (clipped) or averaged first and only a negative monthly mean set to zero (averaged); median "
+            "one-way cost in brackets, per cent. For stocks as volatile as these, the clipped estimates are close to "
+            "what the estimators report from noise alone when there is no spread "
+            "(Section~\\ref{sec:implementation}). Traded value: legs weighted by each stock's average daily traded "
+            "value in the formation month. Other leg sizes: the top and bottom 20\\% or 40\\% of the universe "
+            "instead of 30\\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price move kept on "
+            "every demerger and rights ex-date (as if the value passed to shareholders were lost), which changes "
+            "signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead "
+            "of 2, so the gross futures position never exceeds twice the capital. Margin: margin equal to a quarter "
+            "of the gross futures position (long plus short) held in cash that earns nothing, so each month's return "
+            "loses the cash rate on that amount." + ban_note + " " + HM_NOTE)
+    return wrap(rows, header, "lll" + "r" * 6, "Tier F: robustness", "rob_stock", note, compact=True)
+
+
+def rob_stock_other(res: dict) -> str:
+    """Real-time Daniel--Moskowitz over the years it exists, and the cash tiers with dividends and dearer borrowing."""
+    rb = res["robust"]
+    rows = [_panel("Real-time Daniel--Moskowitz, over the years it exists", 9)]
+    for r in rb["stock_dm_late"].itertuples():
+        rows.append(_row([TIER_SHORT[r.tier], STRAT_LABEL[r.strategy], r.window.replace("..", " to "), *_hm_cells(r)]))
+    div_note = ""
+    if "stock_cash_dividends" in rb:
+        rows.append(_panel("Long-only and hedged winners with dividends", 9))
+        for r in rb["stock_cash_dividends"].itertuples():
+            label = {"dividends": "headline rule", "dividends, borrowing at cash + 6%": "borrowing at cash + 6\\%",
+                     "dividends, exposure capped at 1": "exposure capped at 1"}.get(r.variant, r.variant)
+            rows.append(_row([TIER_SHORT[r.tier], STRAT_LABEL[r.strategy], label.replace("% ", "\\% "),
+                              *_hm_cells(r)]))
+        g = rb["stock_cash_dividends"]["dividend_gain_ann"].iloc[0]
+        div_note = (f" Second panel: tiers FL and FH rebuilt with the dividends in the exchange's corporate-action "
+                    f"records added to the cash returns on their ex-dates (about {pct(g)}\\% a year for the winners; "
+                    f"the main tables use price returns); with borrowing for exposure above one at six percentage "
+                    f"points over the cash rate instead of one; and with exposure capped at 1, so that nothing is "
+                    f"borrowed.")
     dm = rb["stock_dm_late"]
     dm = dm[dm["strategy"] == "dm_rt"]
     exposure = ""
     if "w_mean" in dm:
         exposure = (" Its average exposure is " + ", ".join(f"{num(r.w_mean)} ({TIER_SHORT[r.tier].replace('Tier', 'tier')})"
                                                             for r in dm.itertuples()) + ".")
+    header = _row(["Tier", "Strategy", "Variant", *HM_HEAD])
     note = ("Stock-level tiers, after costs. First panel: the real-time Daniel--Moskowitz rule from the first January "
             "in which it can be estimated, with Barroso--Santa-Clara scaling over the same months." + exposure +
-            " Second panel: "
-            "each month's one-way cost set to the statutory futures charges plus the median half-spread of the "
-            "stocks traded, measured in the trading month on the near-month futures with the estimator of Corwin and "
-            "Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo (2017, AR), from daily close, "
-            "high and low prices, with negative two-day estimates set to "
-            "zero before averaging (clipped) or averaged first and only a negative monthly mean set to zero "
-            "(averaged); median one-way cost in brackets, per cent. For stocks as volatile as these, the clipped "
-            "estimates are close to what the estimators report from noise alone when there is no spread "
-            "(Section~\\ref{sec:data}). Third panel: legs "
-            "weighted by "
-            "each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\\% "
-            "or 40\\% of the universe instead of 30\\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price "
-            "move kept on every demerger and rights ex-date (as if the value passed to shareholders were lost), which "
-            "changes signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead "
-            "of 2, so the gross futures position never exceeds twice the capital. Last panel: margin equal to a quarter "
-            "of the gross futures position (long plus short) held in cash that earns nothing, so each month's return "
-            "loses the cash rate on that amount. " + HM_NOTE)
-    return wrap(rows, header, "lll" + "r" * 6, "Stock-level tiers: robustness", "rob_stock", note, compact=True)
+            div_note + " " + HM_NOTE)
+    return wrap(rows, header, "lll" + "r" * 6, "Stock-level tiers: the late Daniel--Moskowitz rule and the cash tiers",
+                "rob_stock_other", note, compact=True)
 
 
 def paper_facts(ret_F: pd.DataFrame, ret_FL: pd.DataFrame, counts: pd.DataFrame, window_stock: tuple[str, str],
@@ -902,10 +1019,11 @@ MAIN_TABLES = {"descriptives": descriptives, "crash_months": crash_months, "repl
                "headline": headline, "family": family, "snooping": snooping, "forecast_accuracy": forecast_accuracy,
                "costs": costs, "episodes": episodes, "option_regression": option_regression, "vix": vix,
                "inference": inference, "family_futures": family_futures, "nse_data": nse_data,
-               "terciles": terciles, "tails": tails, "mechanism": mechanism}
+               "terciles": terciles, "tails": tails, "mechanism": mechanism, "timing": timing, "size": size}
 ROBUST_TABLES = {"rob_target_cap": rob_target_cap, "rob_rebalance_refit": rob_rebalance_refit,
                  "rob_costs_turnover": rob_costs_turnover, "rob_subperiods": rob_subperiods, "rob_data": rob_data,
-                 "rob_index": rob_index, "rob_singh": rob_singh, "rob_stock": rob_stock}
+                 "rob_index": rob_index, "rob_singh": rob_singh, "rob_stock": rob_stock,
+                 "rob_stock_other": rob_stock_other, "rob_subperiods_stock": rob_subperiods_stock}
 
 
 def build_all(res: dict) -> dict[str, str]:

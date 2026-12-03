@@ -1,17 +1,10 @@
 \begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\caption{Stock-level tiers: robustness}\label{tab:rob_stock}
+\caption{Tier F: robustness}\label{tab:rob_stock}
 \begin{threeparttable}
 \begin{tabular}{lllrrrrrr}
 \toprule
 Tier & Strategy & Variant & SR & SR unm. & $\Delta$CE & MDD & $p$(SR) & $N$ \\
 \midrule
-\multicolumn{9}{l}{\emph{Real-time Daniel--Moskowitz, over the years it exists}} \\
-Tier F & Daniel--Moskowitz dynamic & 2011-01 to 2025-12 & 0.31 & 0.14 & 6.6 & $-$5.0 & 0.464 & 180 \\
-Tier F & RV, 126 days & 2011-01 to 2025-12 & 0.35 & 0.14 & 5.9 & $-$32.9 & 0.039 & 180 \\
-Tier FL & Daniel--Moskowitz dynamic & 2011-01 to 2025-12 & 0.34 & 0.39 & 2.8 & $-$9.5 & 0.621 & 180 \\
-Tier FL & RV, 126 days & 2011-01 to 2025-12 & 0.34 & 0.39 & 2.0 & $-$33.2 & 0.476 & 180 \\
-Tier FH & Daniel--Moskowitz dynamic & 2012-01 to 2025-12 & $-$0.20 & 0.15 & $-$5.6 & $-$48.4 & 0.014 & 168 \\
-Tier FH & RV, 126 days & 2012-01 to 2025-12 & 0.12 & 0.15 & $-$1.1 & $-$32.3 & 0.561 & 168 \\
 \multicolumn{9}{l}{\emph{Tier F, costs: statutory charges plus the measured high--low half-spread}} \\
 Tier F & RV, 126 days & scenario mid & 0.27 & $-$0.01 & 10.5 & $-$32.9 & 0.037 & 204 \\
 Tier F & Cederburg et al.\ combination & scenario mid & 0.56 & $-$0.01 & 14.1 & $-$38.1 & 0.123 & 204 \\
@@ -38,10 +31,12 @@ Tier F & RV, 126 days & exposure capped at 1 & 0.22 & $-$0.01 & 10.3 & $-$32.9 &
 \multicolumn{9}{l}{\emph{Tier F, margin held in cash that earns nothing}} \\
 Tier F & RV, 126 days & 25\% margin & 0.08 & $-$0.15 & 10.7 & $-$36.4 & 0.047 & 204 \\
 Tier F & Cederburg et al.\ combination & 25\% margin & 0.41 & $-$0.15 & 14.4 & $-$40.1 & 0.143 & 204 \\
+\multicolumn{9}{l}{\emph{Tier F, no roll for a stock in the derivatives ban period}} \\
+Tier F & RV, 126 days & ban on the roll day & 0.27 & $-$0.01 & 10.3 & $-$32.8 & 0.034 & 204 \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
-\item Stock-level tiers, after costs. First panel: the real-time Daniel--Moskowitz rule from the first January in which it can be estimated, with Barroso--Santa-Clara scaling over the same months. Its average exposure is 0.08 (tier F), 0.17 (tier FL), 0.97 (tier FH). Second panel: each month's one-way cost set to the statutory futures charges plus the median half-spread of the stocks traded, measured in the trading month on the near-month futures with the estimator of Corwin and Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo (2017, AR), from daily close, high and low prices, with negative two-day estimates set to zero before averaging (clipped) or averaged first and only a negative monthly mean set to zero (averaged); median one-way cost in brackets, per cent. For stocks as volatile as these, the clipped estimates are close to what the estimators report from noise alone when there is no spread (Section~\ref{sec:data}). Third panel: legs weighted by each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\% or 40\% of the universe instead of 30\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price move kept on every demerger and rights ex-date (as if the value passed to shareholders were lost), which changes signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead of 2, so the gross futures position never exceeds twice the capital. Last panel: margin equal to a quarter of the gross futures position (long plus short) held in cash that earns nothing, so each month's return loses the cash rate on that amount. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\item Tier F, after costs. Costs: each month's one-way cost set to the statutory futures charges plus the median half-spread of the stocks traded, measured in the trading month on the near-month futures with the estimator of Corwin and Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo (2017, AR), from daily close, high and low prices, with negative two-day estimates set to zero before averaging (clipped) or averaged first and only a negative monthly mean set to zero (averaged); median one-way cost in brackets, per cent. For stocks as volatile as these, the clipped estimates are close to what the estimators report from noise alone when there is no spread (Section~\ref{sec:implementation}). Traded value: legs weighted by each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\% or 40\% of the universe instead of 30\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price move kept on every demerger and rights ex-date (as if the value passed to shareholders were lost), which changes signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead of 2, so the gross futures position never exceeds twice the capital. Margin: margin equal to a quarter of the gross futures position (long plus short) held in cash that earns nothing, so each month's return loses the cash rate on that amount. Ban on the roll day: a held stock in the ban period on the roll day is closed at the roll and held in cash for the rest of the month{,} as the exchange allows no new position in the next contract during a ban; this happens in 421 of the 22{,}022 stock-months held in the rebuilt book{,} in 160 months. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

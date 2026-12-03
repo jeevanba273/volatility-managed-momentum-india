@@ -1,0 +1,20 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Size of the tests in data like these}\label{tab:size}
+\begin{threeparttable}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Tier & 5\% & 10\% & 5\%, up & 5\%, down & 5\% & 10\% & Basic, 5\% \\
+\midrule
+\multicolumn{8}{l}{\emph{Against the unmanaged series}} \\
+Tier 1 & 21.8 & 27.4 & 1.0 & 20.8 & 4.7 & 9.4 & 23.3 \\
+Tier F & 8.3 & 13.9 & 0.7 & 7.5 & 5.3 & 9.9 & 10.4 \\
+\multicolumn{8}{l}{\emph{Against the constant exposure with the same average risk}} \\
+Tier 1 & 19.8 & 26.9 & 0.9 & 19.0 & 4.9 & 9.8 & 22.1 \\
+Tier F & 11.4 & 17.2 & 0.8 & 10.6 & 4.5 & 9.6 & 13.4 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Share of pseudo-samples, per cent, in which each test rejects equal Sharpe ratios at the stated level. The null is imposed by shifting the mean of the managed series so that its Sharpe ratio equals the other one's; 5{,}000 pseudo-samples are drawn from the two series by circular block bootstrap (block length 6), and each test is run on each with 999 resamples. Columns 2 to 5: the two-sided studentised test, with its rejections at 5\% split by whether the managed series had the higher (up) or lower (down) Sharpe ratio; columns 6 and 7: the one-sided studentised test for a higher Sharpe ratio of the managed series; last column: the two-sided basic bootstrap test.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

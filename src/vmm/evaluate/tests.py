@@ -116,11 +116,20 @@ def _p_basic(X: np.ndarray, idx: np.ndarray) -> float:
     return float((np.sum(np.abs(sb[:, 0] - sb[:, 1] - d0) >= abs(d0)) + 1) / (len(idx) + 1))
 
 
-def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed: int = 0) -> dict:
+def calibrated_p(p_obs: float, null_p) -> float:
+    """Double-bootstrap calibrated p-value: the share of p-values computed on pseudo-samples drawn under the null
+    that are at or below the observed p-value, counting the observed sample itself."""
+    null_p = np.asarray(null_p, dtype=float)
+    return float((1 + np.sum(null_p <= p_obs)) / (len(null_p) + 1))
+
+
+def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed: int = 0,
+               observed: dict | None = None) -> dict:
     """Size of the studentised (two- and one-sided) and basic bootstrap tests of equal Sharpe ratios for data like
     these: the null is imposed with impose_equal_sharpe, pseudo-samples are drawn from the null pair with the
-    circular block bootstrap, and each test is run on each pseudo-sample with `inner` resamples. Returns the share
-    of pseudo-samples in which each test rejects at the 5% and 10% levels."""
+    circular block bootstrap, and each test is run on each pseudo-sample with `inner` resamples. Returns, for each
+    test, the p-values on the pseudo-samples and the share of them at or below 5% and 10%; with `observed`
+    ({test: observed p-value}), also each observed p-value calibrated against that test's null p-values."""
     a, b = impose_equal_sharpe(r1, r2)
     X0 = np.column_stack([a.to_numpy(), b.to_numpy()])
     T, L = len(X0), nw_lags(len(X0))
@@ -142,10 +151,13 @@ def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed:
     out = {}
     for k, v in p.items():
         v = np.array(v)
-        out[k] = {"reject_05": float(np.mean(v <= 0.05)), "reject_10": float(np.mean(v <= 0.10))}
+        out[k] = {"reject_05": float(np.mean(v <= 0.05)), "reject_10": float(np.mean(v <= 0.10)),
+                  "null_p": [float(x) for x in v]}
         if k != "one_sided":  # two-sided rejections split by the sign of the estimated difference
             out[k] |= {"reject_05_up": float(np.mean((v <= 0.05) & (sign > 0))),
                        "reject_05_down": float(np.mean((v <= 0.05) & (sign <= 0)))}
+    if observed:
+        out["calibrated"] = {k: calibrated_p(v, p[k]) for k, v in observed.items()}
     return out | {"outer": outer, "inner": inner, "block": block}
 
 

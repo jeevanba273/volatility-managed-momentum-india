@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import math
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -53,6 +55,15 @@ def _label(s: str, unmanaged_label: str | None) -> tuple[str, str, str]:
     return c, ls, (unmanaged_label if s == "unmanaged" and unmanaged_label else lab)
 
 
+def _log_tick_label(v: float, _pos=None) -> str:
+    """Label a log-axis tick only at 1, 2 and 5 times a power of ten (0.5, 1, 2 rather than 5 x 10^-1), so that
+    neighbouring minor ticks such as 0.9 and 1 do not collide."""
+    if v <= 0:
+        return ""
+    lead = v / 10 ** math.floor(math.log10(v) + 1e-12)
+    return f"{v:g}" if any(abs(lead - k) < 1e-6 for k in (1, 2, 5)) else ""
+
+
 def growth(ret: pd.DataFrame, window: tuple[str, str], path: Path, lines: list[str] = LINES,
            unmanaged_label: str | None = None) -> Path:
     """Growth of one rupee invested in each strategy (net excess returns), log scale."""
@@ -65,7 +76,7 @@ def growth(ret: pd.DataFrame, window: tuple[str, str], path: Path, lines: list[s
         c, ls, lab = _label(s, unmanaged_label)
         ax.plot(wealth.index, wealth.to_numpy(), color=c, ls=ls, label=lab, lw=1.6 if s == "bsc_rv126" else 1.2)
     ax.set_yscale("log")
-    plain = matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}")  # 0.5, 1, 2 rather than 5 x 10^-1
+    plain = matplotlib.ticker.FuncFormatter(_log_tick_label)
     ax.yaxis.set_major_formatter(plain)
     ax.yaxis.set_minor_formatter(plain)
     ax.set_ylabel("Wealth, log scale (start = 1)")

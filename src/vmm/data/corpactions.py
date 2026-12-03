@@ -132,3 +132,65 @@ def zero_return_dates(actions: pd.DataFrame) -> pd.MultiIndex:
 def unparseable(actions: pd.DataFrame) -> pd.DataFrame:
     """Actions whose wording looks price-affecting but has no usable ratio (to be checked against prices)."""
     return actions[actions["kind"] == "unparseable"]
+
+
+_DIV = re.compile(r"\bdiv(?:idend)?\b(.{0,40}?)(?:\br[se]\.?\s*-?\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*%)",
+                  re.IGNORECASE)
+
+
+def parse_dividend(subject: str | None, face_value) -> float | None:
+    """Cash dividend per share, in rupees, from the text of an NSE corporate-action record: the amounts that follow
+    each mention of a dividend, written either in rupees ("Rs 2.50 Per Share", "Re 0.50") or as a percentage of
+    face value ("30%"). None if the record names no dividend with an amount."""
+    if not subject:
+        return None
+    total, found = 0.0, False
+    for m in _DIV.finditer(subject):
+        if re.search(r"\bdiv(?:idend)?\b", m.group(1), re.IGNORECASE):
+            continue  # the amount belongs to a later mention
+        if m.group(2) is not None:
+            total += float(m.group(2))
+        else:
+            fv = pd.to_numeric(face_value, errors="coerce")
+            if pd.isna(fv):
+                continue
+            total += float(m.group(3)) / 100.0 * float(fv)
+        found = True
+    return total if found else None
+
+
+def load_dividends(json_paths) -> pd.DataFrame:
+    """Cash dividends of ordinary shares (series EQ) from the corporate-filings files: symbol, ex_date, amount
+    (rupees per share)."""
+    parts = []
+    for path in json_paths:
+        d = pd.DataFrame(json.loads(Path(path).read_text()))
+        amt = [parse_dividend(s, f) for s, f in zip(d["subject"], d.get("faceVal", pd.Series(None, index=d.index)))]
+        parts.append(pd.DataFrame({"symbol": d["symbol"].str.strip(), "series": d["series"].str.strip(),
+                                   "ex_date": pd.to_datetime(d["exDate"], format="%d-%b-%Y", errors="coerce"),
+                                   "subject": d["subject"], "amount": amt}))
+    out = pd.concat(parts, ignore_index=True)
+    out = out[(out["series"] == "EQ") & out["amount"].notna() & out["ex_date"].notna() & (out["amount"] > 0)]
+    return out.drop_duplicates(subset=["symbol", "ex_date", "subject"])[["symbol", "ex_date", "amount"]]
+
+
+def dividend_yields(cash: pd.DataFrame, dividends: pd.DataFrame, max_days: int = 10, confirm_above: float = 0.10
+                    ) -> pd.Series:
+    """Dividend yield (amount over the raw previous close) on each stock's first trading day on or after the
+    ex-date, within `max_days` calendar days, indexed by (date, symbol); dividends of one stock landing on the
+    same day are added. A yield above `confirm_above` is kept only if that day's opening price is at least half
+    the yield below the previous close, as a real payout of that size moves the price."""
+    cols = ["date", "symbol", "prev_close"] + (["open"] if "open" in cash else [])
+    c = cash[cols].sort_values("date")
+    d = dividends.sort_values("ex_date").rename(columns={"ex_date": "date"})
+    m = pd.merge_asof(d, c.rename(columns={"date": "trade_date"}).assign(date=lambda x: x["trade_date"]),
+                      on="date", by="symbol", direction="forward", tolerance=pd.Timedelta(days=max_days))
+    m = m.dropna(subset=["trade_date", "prev_close"])
+    m = m[m["prev_close"] > 0]
+    y = (m["amount"] / m["prev_close"]).groupby([m["trade_date"].rename("date"), m["symbol"]]).sum()
+    if (y > confirm_above).any():
+        gap = (c.set_index(["date", "symbol"])["open"] / c.set_index(["date", "symbol"])["prev_close"] - 1.0
+               if "open" in c else pd.Series(dtype=float))
+        g = gap.reindex(y.index)
+        y = y[(y <= confirm_above) | (g <= -0.5 * y)]
+    return y
