@@ -1,0 +1,28 @@
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Reliability of the Sharpe-ratio tests}\label{tab:power}
+\begin{threeparttable}
+\begin{tabular}{lrrrrrrr}
+\toprule
+ &  &  &  &  &  &  &  \\
+\midrule
+\multicolumn{8}{l}{\emph{Panel A: one-sided $p$-value by block length}} \\
+ & $b=3$ & $b=6$ & $b=12$ & $b=24$ &  &  &  \\
+Tier 1, against the unmanaged series & 0.006 & 0.007 & 0.007 & 0.005 &  &  &  \\
+Tier 1, against the constant exposure & 0.004 & 0.004 & 0.005 & 0.004 &  &  &  \\
+Tier F, against the unmanaged series & 0.004 & 0.005 & 0.003 & $<$0.001 &  &  &  \\
+Tier F, against the constant exposure & 0.004 & 0.004 & 0.003 & $<$0.001 &  &  &  \\
+\multicolumn{8}{l}{\emph{Panel B: rejection rates in samples simulated from a GJR-GARCH(1,1)-$t$ model, per cent}} \\
+ & 2-sided, 5\% & 10\% & 5\%, up & 5\%, down & 1-sided, 5\% & 10\% &  \\
+Tier 1 & 24.3 & 31.3 & 0.7 & 23.6 & 7.1 & 10.6 &  \\
+Tier F & 9.7 & 16.2 & 0.7 & 9.0 & 7.0 & 11.7 &  \\
+\multicolumn{8}{l}{\emph{Panel C: power of the one-sided test at 5\% by the gap in annualised Sharpe ratios, per cent}} \\
+ & 0.1 & 0.2 & 0.3 & 0.4 & 0.5 & 0.6 & 80\% at \\
+Tier 1 & 18.5 & 51.4 & 88.3 & 99.1 & 100.0 & 100.0 & 0.28 \\
+Tier F & 24.2 & 63.0 & 93.4 & 99.1 & 100.0 & 100.0 & 0.26 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Barroso--Santa-Clara scaling (126-day forecast) after costs, against the unmanaged series unless stated. Panel A: the one-sided studentised circular block bootstrap test for a higher Sharpe ratio, block length $b$ months, 10{,}000 resamples. Panel B: daily returns simulated from a GJR-GARCH(1,1) model with Student-$t$ errors fitted to the tier's unmanaged daily returns; the headline rule is applied to each simulated path (21-day months, before costs), the null of equal Sharpe ratios is imposed in population by a constant shift of the managed series, and the tests are run on 1{,}000 simulated samples as long as the evaluation window, each with 999 resamples; up and down split the two-sided rejections by the sign of the estimated difference. Panel C: the share of 1{,}000 block bootstrap pseudo-samples, drawn after imposing the null and then raising the managed series' annualised Sharpe ratio by the gap shown, in which the one-sided test rejects at 5\%; 80\% at: the gap at which power reaches 80\%, interpolated.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

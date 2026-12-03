@@ -231,3 +231,18 @@ def test_forecast_terciles_report_the_average_forecast_volatility():
     r = pd.Series(np.random.default_rng(1).normal(0.0, 0.02, 240), index=IDX)
     tab = PF.forecast_terciles(r, fc)
     assert tab.loc[3, "forecast_vol_ann"] == pytest.approx(0.5 * (np.sqrt(12 * 5e-4) + np.sqrt(12 * 6e-4)))
+
+
+def test_power_rises_with_the_true_sharpe_gap_and_gives_a_minimum_detectable_gap():
+    rng = np.random.default_rng(9)
+    u = pd.Series(rng.normal(0.01, 0.05, 240), index=IDX)
+    x = 0.8 * u + pd.Series(rng.normal(0.0, 0.02, 240), index=IDX)
+    out = T.power_study(x, u, deltas=(0.0, 1.5), outer=40, inner=99, seed=2)
+    assert out["one_sided"][1.5] > out["one_sided"][0.0]
+    assert set(out["studentised"]) == {0.0, 1.5}
+    assert out["mde_one_sided"] is None or 0.0 < out["mde_one_sided"] <= 1.5
+
+
+def test_minimum_detectable_gap_interpolates_where_power_crosses_80_percent():
+    assert T.minimum_detectable({0.1: 0.2, 0.3: 0.6, 0.5: 1.0}) == pytest.approx(0.4)
+    assert T.minimum_detectable({0.1: 0.2, 0.3: 0.6}) is None

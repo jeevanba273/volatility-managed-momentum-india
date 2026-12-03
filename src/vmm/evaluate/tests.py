@@ -123,15 +123,10 @@ def calibrated_p(p_obs: float, null_p) -> float:
     return float((1 + np.sum(null_p <= p_obs)) / (len(null_p) + 1))
 
 
-def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed: int = 0,
-               observed: dict | None = None) -> dict:
-    """Size of the studentised (two- and one-sided) and basic bootstrap tests of equal Sharpe ratios for data like
-    these: the null is imposed with impose_equal_sharpe, pseudo-samples are drawn from the null pair with the
-    circular block bootstrap, and each test is run on each pseudo-sample with `inner` resamples. Returns, for each
-    test, the p-values on the pseudo-samples and the share of them at or below 5% and 10%; with `observed`
-    ({test: observed p-value}), also each observed p-value calibrated against that test's null p-values."""
-    a, b = impose_equal_sharpe(r1, r2)
-    X0 = np.column_stack([a.to_numpy(), b.to_numpy()])
+def _pseudo_sample_p(X0: np.ndarray, outer: int, inner: int, block: int, seed: int) -> tuple[dict, np.ndarray]:
+    """p-values of the studentised two- and one-sided tests and of the basic test on `outer` circular block
+    bootstrap pseudo-samples of the pair X0 (managed, other), each test with `inner` resamples; and the sign of
+    each pseudo-sample's Sharpe-ratio difference."""
     T, L = len(X0), nw_lags(len(X0))
     rng = np.random.default_rng(seed)
     outer_idx = resample_index(T, outer, block, "circular", rng)
@@ -147,7 +142,48 @@ def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed:
         p["one_sided"].append(float((np.sum(z >= d0 / se0) + 1) / (inner + 1)))
         p["basic"].append(_p_basic(Xo, idx))
         sign.append(np.sign(d0))
-    sign = np.array(sign)
+    return p, np.array(sign)
+
+
+def minimum_detectable(power_by_gap: dict, level: float = 0.80) -> float | None:
+    """The smallest gap at which power reaches `level`, interpolated linearly between the gaps tried; None if it
+    never does."""
+    gaps = sorted(power_by_gap)
+    for i, g in enumerate(gaps):
+        if power_by_gap[g] >= level:
+            if i == 0:
+                return float(g)
+            g0, p0, p1 = gaps[i - 1], power_by_gap[gaps[i - 1]], power_by_gap[g]
+            return float(g0 + (level - p0) / (p1 - p0) * (g - g0))
+    return None
+
+
+def power_study(r1, r2, deltas=(0.1, 0.2, 0.3, 0.4, 0.5), outer: int = 1000, inner: int = 999, block: int = 6,
+                seed: int = 0) -> dict:
+    """Rejection rates at 5% of the studentised one- and two-sided tests when the managed series (r1) has an
+    annualised Sharpe ratio higher than r2's by each gap in `deltas`: the null is imposed as in size_study and r1
+    is then shifted by the constant that adds the gap, keeping every other feature of the data. Also the smallest
+    gap the one-sided test detects with 80% power."""
+    a, b = impose_equal_sharpe(r1, r2)
+    out = {"one_sided": {}, "studentised": {}}
+    for d in deltas:
+        ad = a + d / np.sqrt(12.0) * a.std()
+        p, _ = _pseudo_sample_p(np.column_stack([ad.to_numpy(), b.to_numpy()]), outer, inner, block, seed)
+        out["one_sided"][d] = float(np.mean(np.array(p["one_sided"]) <= 0.05))
+        out["studentised"][d] = float(np.mean(np.array(p["studentised"]) <= 0.05))
+    out["mde_one_sided"] = minimum_detectable(out["one_sided"])
+    return out | {"outer": outer, "inner": inner, "block": block, "n": int(len(a))}
+
+
+def size_study(r1, r2, outer: int = 500, inner: int = 999, block: int = 6, seed: int = 0,
+               observed: dict | None = None) -> dict:
+    """Size of the studentised (two- and one-sided) and basic bootstrap tests of equal Sharpe ratios for data like
+    these: the null is imposed with impose_equal_sharpe, pseudo-samples are drawn from the null pair with the
+    circular block bootstrap, and each test is run on each pseudo-sample with `inner` resamples. Returns, for each
+    test, the p-values on the pseudo-samples and the share of them at or below 5% and 10%; with `observed`
+    ({test: observed p-value}), also each observed p-value calibrated against that test's null p-values."""
+    a, b = impose_equal_sharpe(r1, r2)
+    p, sign = _pseudo_sample_p(np.column_stack([a.to_numpy(), b.to_numpy()]), outer, inner, block, seed)
     out = {}
     for k, v in p.items():
         v = np.array(v)

@@ -150,6 +150,26 @@ def res():
                                 | {"bsc_vs_constant_tails": _tails_fixture(),
                                    "bsc_vs_constant": {"p_two_sided": 0.054, "p_one_sided": 0.004}} for t in TIERS},
             "size_study": {t: _size_fixture(t) for t in ("tier1", "F")},
+            "test_power": {t: {"one_sided_by_block": {"vs_unmanaged": {"3": 0.011, "6": 0.007, "12": 0.009, "24": 0.004},
+                                                      "vs_constant": {"3": 0.006, "6": 0.004, "12": 0.005, "24": 0.002}},
+                               "power": {"one_sided": {"0.1": 0.12, "0.2": 0.25, "0.3": 0.45, "0.4": 0.66, "0.5": 0.83,
+                                                       "0.6": 0.93},
+                                         "studentised": {"0.1": 0.2, "0.2": 0.3, "0.3": 0.4, "0.4": 0.5, "0.5": 0.6,
+                                                         "0.6": 0.7},
+                                         "mde_one_sided": 0.482, "n": 264},
+                               "garch_size": {"two_sided": {"reject_05": 0.061, "reject_10": 0.112,
+                                                            "reject_05_up": 0.031, "reject_05_down": 0.03},
+                                              "one_sided": {"reject_05": 0.052, "reject_10": 0.101}, "sims": 1000}}
+                           for t in ("tier1", "F")},
+            "crash_audit": pd.DataFrame([
+                {"month": "2009-05-31", "symbol": s, "leg": "losers", "weight": -0.014, "futures_return": r,
+                 "cash_return": r + 0.01, "yahoo_return": (r + 0.02) if s != "EVERONN" else np.nan,
+                 "yahoo_minus_ours": 0.01 if s != "EVERONN" else np.nan, "adjustment": np.nan,
+                 "contribution": -0.014 * r, "book_return": -0.444}
+                for s, r in (("PATELENG", 1.221), ("ABAN", 1.2), ("HCC", 1.118), ("EVERONN", 1.091))]),
+            "crash_audit_summary": {"months": 9, "stock_months": 45, "on_yahoo": 38, "within_1pp": 36,
+                                    "over_5pp": 0, "max_abs_diff": 0.026, "with_adjustment": 0,
+                                    "losers_share": 0.911, "median_share_of_month_loss": 0.343},
             "minimum_capital": {"bsc_rv126": {"2009-01 to 2015-10": {"median_crore": 1.37, "p90_crore": 2.80},
                                               "2015-11 to 2025-12": {"median_crore": 2.80, "p90_crore": 3.98}}},
             "mechanism": {t: {k: {"diff_ann": -0.299, "t": -2.18, "n": 204} for k in
@@ -232,7 +252,7 @@ def test_number_format():
     assert PT.pct(0.04688) == "4.7"
     assert PT.pct(-0.2970) == "$-$29.7"
     assert PT.pct(1.17) == "117.0"  # percentages keep their decimal below 1,000
-    assert PT.pval(0.0004) == "0.000"
+    assert PT.pval(0.0004) == "$<$0.001"
     assert PT.stars(0.04) == "$^{**}$" and PT.stars(0.2) == ""
 
 
@@ -569,3 +589,32 @@ def test_table_notes_take_the_number_of_pseudo_samples_from_the_simulation(res):
     for t in res["size_study"]:
         res["size_study"][t] = {**res["size_study"][t], "outer": 5000}
     assert "5{,}000 pseudo-samples" in PT.inference(res)
+
+
+def test_crash_audit_table_lists_the_three_largest_losses_per_month_with_both_sources(res):
+    tex = PT.crash_audit(res)
+    rows = [l for l in tex.splitlines() if l.startswith("2009-05")]
+    assert len(rows) == 3 and "PATELENG" in rows[0] and "EVERONN" not in tex  # top three by loss only
+    assert "122.1" in rows[0] and "$-$44.4" in tex  # futures return and the book's return that month, per cent
+    assert "38 of the 45" in tex and "36" in tex  # coverage and agreement in the note
+
+
+def test_stepdown_table_gives_each_rule_s_romano_wolf_p_value_and_names_mcs_exclusions(res):
+    res["snooping"]["tier1"]["mcs"] = [s for s in res["snooping"]["tier1"]["family"] if s != "bsc_gjr"] + ["unmanaged"]
+    tex = PT.stepdown(res)
+    assert "0.018" in tex  # the fixture's stepdown p-value for COWY
+    body = tex.split(r"\midrule")[1].split(r"\bottomrule")[0]
+    assert sum(1 for l in body.splitlines() if l.strip().endswith("\\\\")) == len(res["snooping"]["tier1"]["family"])
+    assert "GJR" in tex.split(r"\begin{tablenotes}")[1]  # the rule left out of tier 1's confidence set is named
+
+
+def test_power_table_reports_block_lengths_model_based_size_and_power(res):
+    tex = PT.power(res)
+    rows = [l for l in tex.splitlines() if l.startswith("Tier 1") or l.startswith("Tier F")]
+    assert any("0.011" in l and "0.004" in l for l in rows)  # one-sided p by block length
+    assert any("6.1" in l and "5.2" in l for l in rows)  # GARCH-t model: rejection rates, per cent
+    assert any("83.0" in l and "0.48" in l for l in rows)  # power at a gap of 0.5 and the detectable gap
+
+
+def test_p_values_below_the_printed_precision_are_shown_as_less_than_a_thousandth():
+    assert PT.pval(0.0001) == "$<$0.001" and PT.pval(0.0049) == "0.005" and PT.pval(0.0005) == "0.001"

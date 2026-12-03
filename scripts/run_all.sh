@@ -25,6 +25,7 @@ stage "09 crash anatomy and India VIX" "$PY" scripts/09_crash_vix.py
 stage "10 robustness checks" "$PY" scripts/10_robustness.py
 stage "11 check the adjusted stock returns against Yahoo Finance" "$PY" scripts/11_external_check.py
 stage "12 further inference from the saved returns" "$PY" scripts/12_inference_extra.py
+stage "12b reliability of the Sharpe-ratio tests" "$PY" scripts/12b_test_power.py
 stage "13 tables and figures" "$PY" scripts/13_tables_figures.py
 
 echo

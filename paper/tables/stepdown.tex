@@ -1,0 +1,30 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Romano--Wolf stepdown $p$-values by rule}\label{tab:stepdown}
+\begin{threeparttable}
+\begin{tabular}{lrrr}
+\toprule
+Rule & Tier 1 & Tier 2 & Tier F \\
+\midrule
+RV, 21 days & 0.023 & 0.017 & 0.046 \\
+RV, 63 days & 0.013 & 0.015 & 0.012 \\
+RV, 126 days & 0.019 & 0.031 & 0.023 \\
+EWMA, half-life 1 month & 0.012 & 0.014 & 0.023 \\
+EWMA, half-life 3 months & 0.012 & 0.015 & 0.014 \\
+EWMA, half-life 6 months & 0.019 & 0.036 & 0.035 \\
+GJR-GARCH(1,1) & 0.052 & 0.055 & 0.085 \\
+HAR & 0.019 & 0.023 & 0.059 \\
+Semivariance HAR & 0.012 & 0.015 & 0.040 \\
+LightGBM & 0.082 & 0.063 & 0.009 \\
+Chronos-2 (zero-shot) & 0.049 & 0.049 & 0.093 \\
+Moreira--Muir & 0.049 & 0.046 & 0.085 \\
+Wang--Yan downside volatility & 0.082 & 0.063 & 0.093 \\
+Semi-volatility targeting & 0.044 & 0.041 & 0.027 \\
+Daniel--Moskowitz dynamic & 0.062 & 0.055 & -- \\
+Cederburg et al.\ combination & 0.058 & 0.049 & 0.085 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Romano and Wolf (2005) stepdown $p$-values from the family-wise test of Table~\ref{tab:snooping}, which say for which rules the family-wise rejection holds, allowing for the whole family (one-sided, studentised Sharpe-ratio differences against the unmanaged series, common circular block resamples, block length 6, 10{,}000 resamples); -- where a rule cannot be estimated in real time for the tier. Rules left out of the 90\% model confidence set on monthly mean-variance utility losses: tier 1, GJR-GARCH(1,1); tier 2, none; tier F, none; the unmanaged series is kept in every tier.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

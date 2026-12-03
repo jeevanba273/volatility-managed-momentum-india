@@ -54,3 +54,20 @@ def test_held_without_last_price_finds_contracts_that_stop_trading():
     # B's last price in February is on the 27th, before the month's last futures day (the 28th); C is not held
     assert list(zip(out["month"], out["symbol"])) == [(pd.Timestamp("2020-02-29"), "B")]
     assert out["weight"].iloc[0] == -0.5
+
+
+def test_crash_audit_lists_the_largest_contributions_to_a_crash_month_with_both_price_sources():
+    m = pd.Timestamp("2009-05-31")
+    idx = pd.DatetimeIndex([m])
+    w = pd.DataFrame({"A": [0.5], "B": [0.5], "C": [-0.5], "D": [-0.5]}, index=idx)
+    fut = pd.DataFrame({"A": [0.02], "B": [-0.01], "C": [0.60], "D": [0.10]}, index=idx)
+    ours = pd.DataFrame({"A": [0.03], "B": [-0.01], "C": [0.62], "D": [0.11]}, index=idx)
+    theirs = pd.DataFrame({"A": [0.03], "B": [np.nan], "C": [0.61], "D": [0.40]}, index=idx)
+    events = {(m, "D"): "record"}
+    a = X.crash_audit(w, fut, ours, theirs, events, [m], top=2)
+    # the two largest losses: short C (0.5 x 60% = -30 points), then short D (-5 points)
+    assert list(a["symbol"]) == ["C", "D"] and list(a["leg"]) == ["losers", "losers"]
+    assert a["contribution"].tolist() == pytest.approx([-0.30, -0.05])
+    assert a.loc[a.symbol == "D", "yahoo_minus_ours"].iloc[0] == pytest.approx(0.29)
+    assert a.loc[a.symbol == "D", "adjustment"].iloc[0] == "record" and a.loc[a.symbol == "C", "adjustment"].iloc[0] == ""
+    assert a["book_return"].iloc[0] == pytest.approx(0.5 * 0.02 - 0.5 * 0.01 - 0.30 - 0.05)

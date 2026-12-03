@@ -59,3 +59,21 @@ def compare(ours: pd.DataFrame, theirs: pd.DataFrame, mask: pd.DataFrame | None 
             "corr": float(both["ours"].corr(both["theirs"])) if n > 2 else np.nan,
             "median_abs_diff": float(d.abs().median()) if n else np.nan,
             "mismatches": mm}
+
+
+def crash_audit(weights: pd.DataFrame, fut_returns: pd.DataFrame, ours: pd.DataFrame, theirs: pd.DataFrame,
+                events: dict, months, top: int = 5) -> pd.DataFrame:
+    """For each crash month, the `top` stocks whose futures positions lost the most (weight times the month's
+    futures return), with the leg, the stock's adjusted cash return from the exchange files and from the
+    independent source, the difference, and the price adjustment applied that month if any."""
+    rows = []
+    for m in months:
+        w, r = weights.loc[m], fut_returns.loc[m].reindex(weights.columns)
+        c = (w * r)[w != 0].dropna()
+        for s in c.sort_values().index[:top]:
+            o, t = ours.at[m, s] if s in ours else np.nan, theirs.at[m, s] if s in theirs else np.nan
+            rows.append({"month": m, "symbol": s, "leg": "winners" if w[s] > 0 else "losers", "weight": float(w[s]),
+                         "futures_return": float(r[s]), "cash_return": float(o), "yahoo_return": float(t),
+                         "yahoo_minus_ours": float(t - o), "adjustment": events.get((m, s), ""),
+                         "contribution": float(c[s]), "book_return": float(c.sum())})
+    return pd.DataFrame(rows)

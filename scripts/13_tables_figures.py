@@ -53,6 +53,9 @@ def load_results(cfg: dict) -> dict:
         "terciles": pd.read_parquet(ev / "terciles.parquet"),
         "mechanism": _json(ev / "mechanism.json"),
         "size_study": _json(ev / "size_study.json"),
+        "test_power": _json(ev / "test_power.json") if (ev / "test_power.json").exists() else {},
+        "crash_audit": pd.read_csv(RES / "nse" / "crash_audit.csv"),
+        "crash_audit_summary": _json(RES / "nse" / "external_check.json").get("crash_audit", {}),
         "minimum_capital": _json(rb / "stock_minimum_capital.json"),
         "robust": {k: pd.read_parquet(rb / f"{k}.parquet") for k in
                    ("target_cap", "rebalance_refit", "costs_turnover", "subperiods", "drift_headline",

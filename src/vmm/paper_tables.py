@@ -85,7 +85,10 @@ def pct(x, nd: int = 1) -> str:
 
 
 def pval(p) -> str:
-    return "--" if _missing(p) else f"{float(p):.3f}"
+    """A p-value to three decimals; one that would print as 0.000 is shown as below 0.001."""
+    if _missing(p):
+        return "--"
+    return "$<$0.001" if float(p) < 0.0005 else f"{float(p):.3f}"
 
 
 def stars(p) -> str:
@@ -722,6 +725,100 @@ def timing(res: dict) -> str:
     return wrap(rows, header, "lrrrrrrrrrrr", "Timing or holding less?", "timing", note, compact=True)
 
 
+def crash_audit(res: dict, top: int = 3) -> str:
+    """The largest losses behind tier F's worst months, with the futures return, the adjusted cash return and the
+    independent source's return of each stock."""
+    a = res["crash_audit"].copy()
+    a["month"] = pd.to_datetime(a["month"])
+    rows = []
+    for m, g in a.sort_values(["month", "contribution"]).groupby("month", sort=True):
+        for r in g.head(top).itertuples():
+            rows.append(_row([m.strftime("%Y-%m"), r.symbol.replace("&", "\\&"), r.leg.capitalize(),
+                              pct(r.futures_return), pct(r.cash_return), pct(r.yahoo_return),
+                              pct(r.contribution, 2), pct(r.book_return)]))
+    s = res.get("crash_audit_summary", {})
+    header = _row(["Month", "Stock", "Leg", "Futures", "Cash", "Yahoo", "Contribution", "Book"])
+    note = (f"The nine worst months of tier F, 2009 to 2025, and in each the {top} stock positions that lost the "
+            "most (weight times the month's futures return, per cent of the book). Futures: the stock's futures "
+            "return over the month; Cash: its adjusted cash-market return from the exchange files; Yahoo: its return "
+            "from Yahoo Finance closes (-- where Yahoo has no prices); Book: tier F's return that month, before "
+            "costs, per cent. Over the five largest losses of each month, "
+            f"{s.get('stock_months', 0)} stock-months, Yahoo covers {s.get('on_yahoo', 0)} of the "
+            f"{s.get('stock_months', 0)}, {s.get('within_1pp', 0)} of which agree with the exchange files within one "
+            f"percentage point and none differs by more than {pct(s.get('max_abs_diff', np.nan))} points; "
+            f"{s.get('with_adjustment', 0)} involve a price adjustment; {pct(s.get('losers_share', np.nan), 0)}\\% are "
+            f"shorted losers; and they account for a median {pct(s.get('median_share_of_month_loss', np.nan), 0)}\\% "
+            "of the month's loss.")
+    return wrap(rows, header, "lllrrrrr", "The largest losses in tier F's worst months", "crash_audit", note,
+                compact=True)
+
+
+def stepdown(res: dict, tiers=("tier1", "tier2", "F")) -> str:
+    """Romano--Wolf stepdown p-value of every rule in the family, by long--short tier, and the rules each tier's
+    model confidence set leaves out."""
+    sn = res["snooping"]
+    rules = list(sn[tiers[0]]["family"])
+    rows = []
+    for s in rules:
+        cells = [pval(sn[t]["family_sharpe"].get("p_stepdown", {}).get(s, np.nan)) for t in tiers]
+        rows.append(_row([STRAT_LABEL.get(s, s), *cells]))
+    out = []
+    for t in tiers:
+        m = sn[t]["mcs"] if isinstance(sn[t]["mcs"], list) else sn[t]["mcs"].get("members", [])
+        left = [STRAT_LABEL.get(s, s) for s in sn[t]["family"] if s not in m]
+        out.append(f"{TIER_SHORT[t].replace('Tier', 'tier')}, " + (", ".join(left) if left else "none"))
+    header = _row(["Rule", *[TIER_SHORT[t] for t in tiers]])
+    note = ("Romano and Wolf (2005) stepdown $p$-values from the family-wise test of Table~\\ref{tab:snooping}, which "
+            "say for which rules the family-wise rejection holds, allowing for the whole family (one-sided, "
+            "studentised Sharpe-ratio differences against the unmanaged series, common circular block resamples, "
+            "block length 6, 10{,}000 resamples); -- where a rule cannot be estimated in real time for the tier. "
+            "Rules left out of the 90\\% model confidence set on monthly mean-variance utility losses: "
+            + "; ".join(out) + "; the unmanaged series is kept in every tier.")
+    return wrap(rows, header, "lrrr", "Romano--Wolf stepdown $p$-values by rule", "stepdown", note)
+
+
+def power(res: dict, tiers=("tier1", "F")) -> str:
+    """Panel A: the one-sided test with other block lengths. Panel B: size of the tests in samples simulated from a
+    GJR-GARCH(1,1)-t model. Panel C: power of the one-sided test by the true Sharpe-ratio gap."""
+    tp = res.get("test_power", {})
+    get = lambda d, k: d.get(str(k), d.get(k, np.nan))  # noqa: E731  (JSON keys are strings)
+    rows = [_panel("Panel A: one-sided $p$-value by block length", 8),
+            _row(["", "$b=3$", "$b=6$", "$b=12$", "$b=24$", "", "", ""])]
+    for t in tiers:
+        for k, lab in (("vs_unmanaged", "against the unmanaged series"), ("vs_constant", "against the constant exposure")):
+            d = tp.get(t, {}).get("one_sided_by_block", {}).get(k, {})
+            rows.append(_row([f"{TIER_SHORT[t]}, {lab}", *[pval(get(d, b)) for b in (3, 6, 12, 24)], "", "", ""]))
+    rows += [_panel("Panel B: rejection rates in samples simulated from a GJR-GARCH(1,1)-$t$ model, per cent", 8),
+             _row(["", "2-sided, 5\\%", "10\\%", "5\\%, up", "5\\%, down", "1-sided, 5\\%", "10\\%", ""])]
+    for t in tiers:
+        g = tp.get(t, {}).get("garch_size", {})
+        two, one = g.get("two_sided", {}), g.get("one_sided", {})
+        rows.append(_row([TIER_SHORT[t], *[pct(two.get(k, np.nan)) for k in ("reject_05", "reject_10", "reject_05_up",
+                                                                             "reject_05_down")],
+                          pct(one.get("reject_05", np.nan)), pct(one.get("reject_10", np.nan)), ""]))
+    gaps = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6)
+    rows += [_panel("Panel C: power of the one-sided test at 5\\% by the gap in annualised Sharpe ratios, per cent", 8),
+             _row(["", *[num(g, 1) for g in gaps], "80\\% at"])]
+    for t in tiers:
+        pw = tp.get(t, {}).get("power", {})
+        rows.append(_row([TIER_SHORT[t], *[pct(get(pw.get("one_sided", {}), g)) for g in gaps],
+                          num(pw.get("mde_one_sided", np.nan))]))
+    header = _row(["", "", "", "", "", "", "", ""])
+    sims = next((v.get("garch_size", {}).get("sims") for v in tp.values() if v.get("garch_size")), None)
+    note = ("Barroso--Santa-Clara scaling (126-day forecast) after costs, against the unmanaged series unless stated. "
+            "Panel A: the one-sided studentised circular block bootstrap test for a higher Sharpe ratio, block "
+            "length $b$ months, 10{,}000 resamples. Panel B: daily returns simulated from a GJR-GARCH(1,1) model "
+            "with Student-$t$ errors fitted to the tier's unmanaged daily returns; the headline rule is applied to "
+            "each simulated path (21-day months, before costs), the null of equal Sharpe ratios is imposed in "
+            f"population by a constant shift of the managed series, and the tests are run on {num(sims, 0)} simulated "
+            "samples as long as the evaluation window, each with 999 resamples; up and down split the two-sided "
+            "rejections by the sign of the estimated difference. Panel C: the share of 1{,}000 block bootstrap "
+            "pseudo-samples, drawn after imposing the null and then raising the managed series' annualised Sharpe "
+            "ratio by the gap shown, in which the one-sided test rejects at 5\\%; 80\\% at: the gap at which power "
+            "reaches 80\\%, interpolated.")
+    return wrap(rows, header, "lrrrrrrr", "Reliability of the Sharpe-ratio tests", "power", note, compact=True)
+
+
 def size(res: dict) -> str:
     """Rejection rates of the tests of equal Sharpe ratios under an imposed null, from the simulation."""
     rows = []
@@ -1019,7 +1116,7 @@ MAIN_TABLES = {"descriptives": descriptives, "crash_months": crash_months, "repl
                "headline": headline, "family": family, "snooping": snooping, "forecast_accuracy": forecast_accuracy,
                "costs": costs, "episodes": episodes, "option_regression": option_regression, "vix": vix,
                "inference": inference, "family_futures": family_futures, "nse_data": nse_data,
-               "terciles": terciles, "tails": tails, "mechanism": mechanism, "timing": timing, "size": size}
+               "terciles": terciles, "tails": tails, "mechanism": mechanism, "timing": timing, "size": size, "crash_audit": crash_audit, "stepdown": stepdown, "power": power}
 ROBUST_TABLES = {"rob_target_cap": rob_target_cap, "rob_rebalance_refit": rob_rebalance_refit,
                  "rob_costs_turnover": rob_costs_turnover, "rob_subperiods": rob_subperiods, "rob_data": rob_data,
                  "rob_index": rob_index, "rob_singh": rob_singh, "rob_stock": rob_stock,

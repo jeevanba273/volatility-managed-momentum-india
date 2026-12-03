@@ -89,6 +89,23 @@ def main() -> None:
     out["mismatches_over_5pct"] = int(len(mm))
     out["mismatches_by_adjustment_source"] = {k or "none": int(v) for k, v in
                                               mm["adjustment_source"].value_counts().items()}
+    # The stocks behind tier F's worst months: are any of the largest losses data errors?
+    cm = pd.read_parquet(ROOT / "results" / "crash" / "crash_months_futures.parquet").index
+    R = pd.read_parquet(DERIVED / "stock_tiers" / "stock_returns_F.parquet")
+    audit = X.crash_audit(W[symbols], R.reindex(index=W.index, columns=symbols), ours,
+                          theirs.reindex(index=held.index, columns=symbols), source,
+                          [m for m in cm if m in W.index], top=5)
+    audit.to_csv(OUT / "crash_audit.csv", index=False)
+    on_yahoo = audit["yahoo_minus_ours"].notna()
+    loss = audit.groupby("month").agg(top=("contribution", "sum"), book=("book_return", "first"))
+    out["crash_audit"] = {"months": int(audit["month"].nunique()), "stock_months": int(len(audit)),
+                          "on_yahoo": int(on_yahoo.sum()),
+                          "within_1pp": int((audit.loc[on_yahoo, "yahoo_minus_ours"].abs() <= 0.01).sum()),
+                          "over_5pp": int((audit.loc[on_yahoo, "yahoo_minus_ours"].abs() > 0.05).sum()),
+                          "max_abs_diff": float(audit.loc[on_yahoo, "yahoo_minus_ours"].abs().max()),
+                          "with_adjustment": int((audit["adjustment"] != "").sum()),
+                          "losers_share": float((audit["leg"] == "losers").mean()),
+                          "median_share_of_month_loss": float((loss["top"] / loss["book"]).median())}
     # How much the mismatching stock-months could move tier F: their weighted contribution per month.
     contrib = (mm["weight_in_F"] * mm["diff"]).groupby(mm["month"]).sum()
     out["max_abs_monthly_effect_on_tier_F"] = float(contrib.abs().max()) if len(contrib) else 0.0
