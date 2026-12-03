@@ -131,11 +131,28 @@ def main() -> None:
     held_prev = {(t - pd.offsets.MonthEnd(1), s) for t, s in W.stack()[W.stack() != 0].index}
     cs_h = cs[[k in held_prev for k in cs.index]]
     ar_h = ar[[k in held_prev for k in ar.index]]
+    cs_a = spreads.monthly(near, by=["symbol", "expiry"], clip_two_day=False)
+    ar_a = spreads.monthly_abdi_ranaldo(near, by=["symbol", "expiry"], clip_two_day=False)
+    cs_ah = cs_a[[k in held_prev for k in cs_a.index]]
+    ar_ah = ar_a[[k in held_prev for k in ar_a.index]]
+    # Daily volatility of the held stocks' near-month futures in the month they are traded, and what each estimator
+    # reports for simulated prices with that volatility and no spread at all (its noise floor).
+    nr = near.sort_values(["symbol", "expiry", "date"])
+    lr = np.log(nr["close"].where(nr["close"] > 0)).groupby([nr["symbol"], nr["expiry"]]).diff()
+    vol = lr.groupby([nr["date"] + pd.offsets.MonthEnd(0), nr["symbol"]]).std()
+    vol_h = vol[[k in held_prev for k in vol.index]]
+    noise = spreads.simulate_estimators(float(vol_h.median()), 0.0, months=500, seed=0)
     out["spread_estimators_near_futures"] = {
         "stock_months": int(len(ar_h)), "corwin_schultz_median_half_spread": float(0.5 * cs_h.median()),
         "abdi_ranaldo_median_half_spread": float(0.5 * ar_h.median()),
         "abdi_ranaldo_mean_half_spread": float(0.5 * ar_h.mean()),
-        "abdi_ranaldo_share_zero": float((ar_h == 0).mean())}
+        "abdi_ranaldo_share_zero": float((ar_h == 0).mean()),
+        "corwin_schultz_averaged_median_half_spread": float(0.5 * cs_ah.median()),
+        "abdi_ranaldo_averaged_median_half_spread": float(0.5 * ar_ah.median()),
+        "corwin_schultz_averaged_share_zero": float((cs_ah == 0).mean()),
+        "abdi_ranaldo_averaged_share_zero": float((ar_ah == 0).mean()),
+        "held_daily_vol_median": float(vol_h.median()),
+        "noise_floor_half_spread_at_zero_spread": {k: 0.5 * v for k, v in noise.items()}}
     # Held contracts that stopped trading before the month's end (held at their last settlement price).
     drop = X.held_without_last_price(W, fut)
     out["held_contract_stopped_before_month_end"] = {

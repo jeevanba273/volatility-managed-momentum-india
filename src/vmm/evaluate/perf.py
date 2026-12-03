@@ -54,7 +54,8 @@ def forecast_terciles(r: pd.Series, var_fc: pd.Series, periods: int = 12) -> pd.
     D = pd.concat([r.rename("r"), var_fc.rename("v")], axis=1).dropna()
     D["t"] = pd.qcut(D["v"].rank(method="first"), 3, labels=[1, 2, 3]).astype(int)
     g = D.groupby("t")
-    out = pd.DataFrame({"forecast_vol_ann": np.sqrt(periods * g["v"].mean()), "mean_ann": periods * g["r"].mean(),
+    vol = np.sqrt(periods * D["v"]).groupby(D["t"]).mean()  # average forecast volatility of each third
+    out = pd.DataFrame({"forecast_vol_ann": vol, "mean_ann": periods * g["r"].mean(),
                         "vol_ann": np.sqrt(periods) * g["r"].std(), "n": g.size()})
     out["sharpe"] = out["mean_ann"] / out["vol_ann"]
     return out
@@ -89,5 +90,6 @@ def ce_gain_optimal_ci(x_m: pd.Series, x_u: pd.Series, gamma: float = 5.0, perio
 def ce_gain_optimal(x_m: pd.Series, x_u: pd.Series, gamma: float = 5.0, periods: int = 12) -> float:
     """Annualised certainty-equivalent gain of the managed strategy over the unmanaged one when each is held at
     its own mean-variance optimal leverage: (SR_m^2 - SR_u^2) / (2 gamma)."""
+    D = pd.concat([x_m.rename("m"), x_u.rename("u")], axis=1).dropna()  # the common months only
     sr = lambda x: x.mean() / x.std()  # noqa: E731
-    return float(periods * (sr(x_m.dropna()) ** 2 - sr(x_u.dropna()) ** 2) / (2.0 * gamma))
+    return float(periods * (sr(D["m"]) ** 2 - sr(D["u"]) ** 2) / (2.0 * gamma))

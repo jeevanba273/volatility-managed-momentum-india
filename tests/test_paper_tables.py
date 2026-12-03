@@ -120,6 +120,7 @@ def res():
         "stock_margin": _hm(rng, ["bsc_rv126", "cowy"], margin=0.25),
         "stock_construction": _hm(rng, ["bsc_rv126", "bsc_rv126"], leg_fraction=[0.2, 0.4]),
         "stock_cap1": _hm(rng, ["bsc_rv126"], cap=1.0),
+        "stock_raw_zero_return": _hm(rng, ["bsc_rv126"], variant="raw prices"),
         "first_run": _hm(rng, ["bsc_rv126", "dm_rt", "cowy"], construction="daily rebalanced"),
         "drift": {k: {"corr_daily": 0.9986, "corr_monthly": 0.999, "mean_diff_ann": 0.001, "te_ann": 0.01,
                       "n_days": 7900, "start": "1993-10-01", "end": "2025-09-30"} for k in ("WML", "MF", "SMB", "HML")},
@@ -385,12 +386,15 @@ def test_nse_table_shows_where_the_futures_show_no_adjustment(res):
 
 def test_rob_stock_shows_both_spread_estimators(res):
     cs = res["robust"]["stock_cost_stress"]
-    extra = cs[cs["costs"] == "statutory + CS half-spread"].assign(costs="statutory + AR half-spread", median_one_way=0.006)
-    res["robust"]["stock_cost_stress"] = pd.concat([cs, extra], ignore_index=True)
+    base = cs[cs["costs"] == "statutory + CS half-spread"]
+    extra = [base.assign(costs="statutory + AR half-spread", median_one_way=0.006),
+             base.assign(costs="statutory + CS averaged half-spread", median_one_way=0.001),
+             base.assign(costs="statutory + AR averaged half-spread", median_one_way=0.0005)]
+    res["robust"]["stock_cost_stress"] = pd.concat([cs, *extra], ignore_index=True)
     tex = PT.rob_stock(res)
-    assert sum(1 for l in tex.splitlines() if "statutory + AR (0.60)" in l) == 2
-    assert sum(1 for l in tex.splitlines() if "statutory + CS (0.40)" in l) == 2
-    assert "close to zero" not in tex
+    for label in ("CS clipped (0.40)", "AR clipped (0.60)", "CS averaged (0.10)", "AR averaged (0.05)"):
+        assert sum(1 for l in tex.splitlines() if label in l) == 2, label
+    assert "close to zero" not in tex and "noise" in tex
 
 
 def test_rob_stock_shows_leg_sizes_and_the_exposure_cap(res):
@@ -431,3 +435,15 @@ def test_no_table_spans_more_columns_than_it_has(res):
         for line in tex.splitlines():
             if line.endswith(r"\\") and "&" in line and "multicolumn" not in line:
                 assert line.count("&") <= n - 1, (name, line[:60])
+
+
+def test_combination_without_its_like_for_like_test_shows_missing(res):
+    del res["inference_extra"]["F"]["cowy"]
+    row = _row_of(PT.headline(res), "Cederburg et al.", after="Tier F")
+    cells = [c.strip() for c in row.rstrip("\\ ").split("&")]
+    assert cells[7] == "--"
+
+
+def test_rob_stock_shows_the_rebuild_with_raw_prices_on_zero_return_days(res):
+    tex = PT.rob_stock(res)
+    assert sum(1 for l in tex.splitlines() if l.startswith("Tier F &") and "raw prices, rebuilt" in l) == 1

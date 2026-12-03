@@ -58,7 +58,7 @@ bash scripts/run_all.sh
 | 12 | `12_inference_extra.py` | `results/eval/inference_extra.json`, `terciles.parquet`: Sharpe-ratio intervals, basic bootstrap, gain at optimal leverage, returns by forecast volatility |
 | 13 | `13_tables_figures.py` | LaTeX tables in `paper/tables/` and figures in `paper/figures/` |
 
-Every number in the paper comes from these outputs. The configuration that fixes the sample, the headline specification and the cost scenarios is `configs/default.yaml`.
+Every number in the paper comes from these outputs. Stages depend on earlier ones: stage 10 and stage 11 read `results/nse/spreads_monthly.parquet` from stage 06, stage 11 caches the Yahoo Finance closes it downloads in `data/raw/yahoo_check/`, and stage 13 needs the output of the whole of stage 10 (not only of the steps chosen with `--only`). The configuration that fixes the sample, the headline specification and the cost scenarios is `configs/default.yaml`.
 
 ## Code
 

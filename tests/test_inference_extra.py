@@ -168,3 +168,25 @@ def test_high_third_regression_finds_lower_returns_in_volatile_months():
     r = pd.Series(np.where(fc > 0.005, -0.03, 0.02) + rng.normal(0, 0.01, 240), index=IDX)
     out = PF.high_third_regression(r, fc)
     assert out["diff_ann"] == pytest.approx(12 * (-0.03 - 0.02), abs=0.03) and out["t"] < -5
+
+
+def test_ce_gain_optimal_uses_the_common_months_only():
+    bench, m = _family()
+    short = m["good"].copy()
+    short.iloc[:24] = np.nan  # the managed series starts later
+    both = pd.concat([short, bench], axis=1).dropna()
+    assert PF.ce_gain_optimal(short, bench) == pytest.approx(PF.ce_gain_optimal(both.iloc[:, 0], both.iloc[:, 1]))
+
+
+def test_unknown_alternative_is_rejected():
+    bench, m = _family()
+    with pytest.raises(ValueError):
+        T.sharpe_diff_boot(m["good"], bench, reps=99, alternative="less")
+
+
+def test_forecast_terciles_report_the_average_forecast_volatility():
+    # two forecast levels in each third, so the mean of the volatilities differs from the root of the mean variance
+    fc = pd.Series(np.tile([1e-4, 2e-4, 3e-4, 4e-4, 5e-4, 6e-4], 40), index=IDX)
+    r = pd.Series(np.random.default_rng(1).normal(0.0, 0.02, 240), index=IDX)
+    tab = PF.forecast_terciles(r, fc)
+    assert tab.loc[3, "forecast_vol_ann"] == pytest.approx(0.5 * (np.sqrt(12 * 5e-4) + np.sqrt(12 * 6e-4)))

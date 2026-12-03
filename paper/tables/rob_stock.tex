@@ -15,10 +15,14 @@ Tier FH & RV, 126 days & 2012-01 to 2025-12 & 0.12 & 0.15 & $-$1.1 & $-$32.3 & 0
 \multicolumn{9}{l}{\emph{Tier F, costs: statutory charges plus the measured high--low half-spread}} \\
 Tier F & RV, 126 days & scenario mid & 0.27 & $-$0.01 & 10.5 & $-$32.9 & 0.037 & 204 \\
 Tier F & Cederburg et al.\ combination & scenario mid & 0.56 & $-$0.01 & 14.1 & $-$38.1 & 0.123 & 204 \\
-Tier F & RV, 126 days & statutory + CS (0.38) & 0.06 & $-$0.17 & 11.1 & $-$36.5 & 0.045 & 204 \\
-Tier F & Cederburg et al.\ combination & statutory + CS (0.38) & 0.38 & $-$0.17 & 15.1 & $-$32.6 & 0.150 & 204 \\
-Tier F & RV, 126 days & statutory + AR (0.58) & $-$0.09 & $-$0.29 & 11.5 & $-$46.3 & 0.060 & 204 \\
-Tier F & Cederburg et al.\ combination & statutory + AR (0.58) & 0.25 & $-$0.29 & 15.9 & $-$26.9 & 0.188 & 204 \\
+Tier F & RV, 126 days & CS clipped (0.38) & 0.06 & $-$0.17 & 11.1 & $-$36.5 & 0.045 & 204 \\
+Tier F & Cederburg et al.\ combination & CS clipped (0.38) & 0.38 & $-$0.17 & 15.1 & $-$32.6 & 0.150 & 204 \\
+Tier F & RV, 126 days & AR clipped (0.58) & $-$0.09 & $-$0.29 & 11.5 & $-$46.3 & 0.060 & 204 \\
+Tier F & Cederburg et al.\ combination & AR clipped (0.58) & 0.25 & $-$0.29 & 15.9 & $-$26.9 & 0.188 & 204 \\
+Tier F & RV, 126 days & CS averaged (0.11) & 0.27 & $-$0.01 & 10.6 & $-$33.2 & 0.035 & 204 \\
+Tier F & Cederburg et al.\ combination & CS averaged (0.11) & 0.56 & $-$0.01 & 14.4 & $-$37.8 & 0.118 & 204 \\
+Tier F & RV, 126 days & AR averaged (0.01) & 0.29 & 0.00 & 10.6 & $-$33.0 & 0.033 & 204 \\
+Tier F & Cederburg et al.\ combination & AR averaged (0.01) & 0.59 & 0.00 & 14.5 & $-$38.2 & 0.114 & 204 \\
 \multicolumn{9}{l}{\emph{Tier F, legs weighted by traded value}} \\
 Tier F & RV, 126 days & traded value weights & 0.20 & $-$0.02 & 15.0 & $-$34.2 & 0.087 & 204 \\
 Tier F & Cederburg et al.\ combination & traded value weights & 0.42 & $-$0.02 & 17.4 & $-$23.9 & 0.208 & 204 \\
@@ -27,6 +31,8 @@ Tier F & Cederburg et al.\ combination & equal weights & 0.56 & $-$0.01 & 14.1 &
 \multicolumn{9}{l}{\emph{Tier F, other leg sizes (equal weights)}} \\
 Tier F & RV, 126 days & legs of 20\% & 0.24 & $-$0.02 & 15.1 & $-$31.8 & 0.029 & 204 \\
 Tier F & RV, 126 days & legs of 40\% & 0.29 & 0.02 & 7.0 & $-$35.9 & 0.040 & 204 \\
+\multicolumn{9}{l}{\emph{Tier F, raw prices on demerger and rights ex-dates}} \\
+Tier F & RV, 126 days & raw prices, rebuilt & 0.26 & $-$0.01 & 10.3 & $-$32.7 & 0.035 & 204 \\
 \multicolumn{9}{l}{\emph{Tier F, exposure capped at 1}} \\
 Tier F & RV, 126 days & exposure capped at 1 & 0.22 & $-$0.01 & 10.3 & $-$32.9 & 0.046 & 204 \\
 \multicolumn{9}{l}{\emph{Tier F, margin held in cash that earns nothing}} \\
@@ -35,7 +41,7 @@ Tier F & Cederburg et al.\ combination & 25\% margin & 0.41 & $-$0.15 & 14.4 & $
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
-\item Stock-level tiers, after costs. First panel: the real-time Daniel--Moskowitz rule from the first January in which it can be estimated, with Barroso--Santa-Clara scaling over the same months. Its average exposure is 0.08 (tier F), 0.17 (tier FL), 0.97 (tier FH). Second panel: each month's one-way cost set to the statutory futures charges plus the median half-spread of the stocks traded, measured in the trading month on the near-month futures with the high--low estimator of Corwin and Schultz (2012, CS) or of Abdi and Ranaldo (2017, AR) (median one-way cost in brackets, per cent). Third panel: legs weighted by each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\% or 40\% of the universe instead of 30\%. Exposure capped at 1: the headline rule with a cap of 1 instead of 2, so the gross futures position never exceeds twice the capital. Last panel: margin equal to a quarter of the gross futures position (long plus short) held in cash that earns nothing, so each month's return loses the cash rate on that amount. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
+\item Stock-level tiers, after costs. First panel: the real-time Daniel--Moskowitz rule from the first January in which it can be estimated, with Barroso--Santa-Clara scaling over the same months. Its average exposure is 0.08 (tier F), 0.17 (tier FL), 0.97 (tier FH). Second panel: each month's one-way cost set to the statutory futures charges plus the median half-spread of the stocks traded, measured in the trading month on the near-month futures with the estimator of Corwin and Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo (2017, AR), from daily close, high and low prices, with negative two-day estimates set to zero before averaging (clipped) or averaged first and only a negative monthly mean set to zero (averaged); median one-way cost in brackets, per cent. For stocks as volatile as these, the clipped estimates are close to what the estimators report from noise alone when there is no spread (Section~\ref{sec:data}). Third panel: legs weighted by each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\% or 40\% of the universe instead of 30\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price move kept on every demerger and rights ex-date (as if the value passed to shareholders were lost), which changes signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead of 2, so the gross futures position never exceeds twice the capital. Last panel: margin equal to a quarter of the gross futures position (long plus short) held in cash that earns nothing, so each month's return loses the cash rate on that amount. SR: net Sharpe ratio of the strategy; SR unm.: of the unmanaged series over the same months; $\Delta$CE: certainty-equivalent gain in per cent; MDD: maximum drawdown of the strategy in per cent; $p$(SR): two-sided bootstrap $p$-value for equal Sharpe ratios.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

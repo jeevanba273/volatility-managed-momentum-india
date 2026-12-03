@@ -91,6 +91,8 @@ def sharpe_diff_boot(r1, r2, block: int = 6, reps: int = 10000, seed: int = 0, m
                      alternative: str = "two-sided") -> float:
     """Ledoit-Wolf (2008) studentised block bootstrap p-value for equal Sharpe ratios (circular blocks, or the
     stationary bootstrap); alternative="greater" gives the one-sided p-value for r1 having the higher Sharpe ratio."""
+    if alternative not in ("two-sided", "greater"):
+        raise ValueError(f"alternative must be 'two-sided' or 'greater', not {alternative!r}")
     a, b = _aligned(r1, r2)
     if len(a) < 3 or np.array_equal(a, b):
         return 1.0

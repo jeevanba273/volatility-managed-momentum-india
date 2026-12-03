@@ -215,7 +215,9 @@ def _vs_unmanaged(res: dict, tier: str, s: str, tn) -> tuple[str, str, str]:
     combination these come from the further-inference stage, because its own tests use the Cederburg et al.
     benchmark (the unmanaged series at real-time optimal leverage)."""
     ex = res.get("inference_extra", {}).get(tier, {}).get(s)
-    if s == "cowy" and ex is not None:
+    if s == "cowy":  # its own tests use another benchmark, so only the like-for-like result may be shown
+        if ex is None:
+            return "--", "--", "--"
         return pval(ex["p_vs_unmanaged"]), pct(ex["alpha_vs_unmanaged"]), tstat(ex["t_alpha_vs_unmanaged"])
     if tn is None:
         return "--", "--", "--"
@@ -809,8 +811,9 @@ def rob_stock(res: dict) -> str:
     rows.append(_panel("Tier F, costs: statutory charges plus the measured high--low half-spread", 9))
     for r in rb["stock_cost_stress"].itertuples():
         med = "" if _missing(r.median_one_way) else f" ({pct(r.median_one_way, 2)})"
-        costs = {"statutory + CS half-spread": "statutory + CS",
-                 "statutory + AR half-spread": "statutory + AR"}.get(r.costs, r.costs)
+        costs = {"statutory + CS half-spread": "CS clipped", "statutory + AR half-spread": "AR clipped",
+                 "statutory + CS averaged half-spread": "CS averaged",
+                 "statutory + AR averaged half-spread": "AR averaged"}.get(r.costs, r.costs)
         rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], f"{costs}{med}", *_hm_cells(r)]))
     rows.append(_panel("Tier F, legs weighted by traded value", 9))
     for r in rb["stock_value_weighted"].itertuples():
@@ -819,6 +822,10 @@ def rob_stock(res: dict) -> str:
         rows.append(_panel("Tier F, other leg sizes (equal weights)", 9))
         for r in rb["stock_construction"].itertuples():
             rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], f"legs of {pct(r.leg_fraction, 0)}\\%", *_hm_cells(r)]))
+    if "stock_raw_zero_return" in rb:
+        rows.append(_panel("Tier F, raw prices on demerger and rights ex-dates", 9))
+        for r in rb["stock_raw_zero_return"].itertuples():
+            rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], "raw prices, rebuilt", *_hm_cells(r)]))
     if "stock_cap1" in rb:
         rows.append(_panel("Tier F, exposure capped at 1", 9))
         for r in rb["stock_cap1"].itertuples():
@@ -838,12 +845,18 @@ def rob_stock(res: dict) -> str:
             "in which it can be estimated, with Barroso--Santa-Clara scaling over the same months." + exposure +
             " Second panel: "
             "each month's one-way cost set to the statutory futures charges plus the median half-spread of the "
-            "stocks traded, measured in the trading month on the near-month futures with the high--low estimator of "
-            "Corwin and Schultz (2012, CS) or of Abdi and Ranaldo (2017, AR) (median one-way cost in brackets, per "
-            "cent). Third panel: legs "
+            "stocks traded, measured in the trading month on the near-month futures with the estimator of Corwin and "
+            "Schultz (2012, CS), from daily high and low prices, or of Abdi and Ranaldo (2017, AR), from daily close, "
+            "high and low prices, with negative two-day estimates set to "
+            "zero before averaging (clipped) or averaged first and only a negative monthly mean set to zero "
+            "(averaged); median one-way cost in brackets, per cent. For stocks as volatile as these, the clipped "
+            "estimates are close to what the estimators report from noise alone when there is no spread "
+            "(Section~\\ref{sec:data}). Third panel: legs "
             "weighted by "
             "each stock's average daily traded value in the formation month. Other leg sizes: the top and bottom 20\\% "
-            "or 40\\% of the universe instead of 30\\%. Exposure capped at 1: the headline rule with a cap of 1 instead "
+            "or 40\\% of the universe instead of 30\\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price "
+            "move kept on every demerger and rights ex-date (as if the value passed to shareholders were lost), which "
+            "changes signals, legs, forecasts and exposures. Exposure capped at 1: the headline rule with a cap of 1 instead "
             "of 2, so the gross futures position never exceeds twice the capital. Last panel: margin equal to a quarter "
             "of the gross futures position (long plus short) held in cash that earns nothing, so each month's return "
             "loses the cash rate on that amount. " + HM_NOTE)

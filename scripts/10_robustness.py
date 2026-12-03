@@ -266,6 +266,8 @@ def stock_cost_stress(cfg: dict, schedule, reps: int) -> None:
     near = fut[fut["expiry"] > fut["date"]]
     near = near[near["expiry"] == near.groupby(["symbol", "date"])["expiry"].transform("min")]
     sp_ar = spreads.monthly_abdi_ranaldo(near, by=["symbol", "expiry"])
+    sp_cs_a = spreads.monthly(near, by=["symbol", "expiry"], clip_two_day=False)
+    sp_ar_a = spreads.monthly_abdi_ranaldo(near, by=["symbol", "expiry"], clip_two_day=False)
 
     def cost_from(sp):
         half = spreads.leg_half_spreads(w_f, sp)
@@ -276,7 +278,9 @@ def stock_cost_stress(cfg: dict, schedule, reps: int) -> None:
     win = stock_window(cfg)
     rows = []
     for label, c in (("scenario mid", None), ("statutory + CS half-spread", cost_from(sp_cs)),
-                     ("statutory + AR half-spread", cost_from(sp_ar))):
+                     ("statutory + AR half-spread", cost_from(sp_ar)),
+                     ("statutory + CS averaged half-spread", cost_from(sp_cs_a)),
+                     ("statutory + AR averaged half-spread", cost_from(sp_ar_a))):
         ret = PL.tier_returns("F", st["monthly"]["F"], W, _from(cfg, win[0]), schedule,
                               holdings=st["holdings"]["F"], cost=c)
         tab = RB.headline_metrics(ret, ["bsc_rv126", "cowy"], win, reps)
@@ -324,6 +328,24 @@ def stock_construction(data: dict, cfg: dict, schedule, reps: int, fractions=(0.
         rows.append(RB.headline_metrics(ret, ["bsc_rv126"], win, reps).assign(leg_fraction=frac))
         print("legs", frac, "done", flush=True)
     pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_construction.parquet")
+
+
+def stock_raw_zero_return(data: dict, cfg: dict, schedule, reps: int) -> None:
+    """Tier F rebuilt with the raw price move kept on every demerger and rights ex-date (the zero-return factors
+    dropped), so signals, legs, variance forecasts and exposures all change."""
+    sc = cfg["stock_tiers"]
+    fac = pd.read_parquet(DERIVED / "price_factors.parquet")
+    fac = fac[fac["source"] != "zero_return"]
+    fs = pd.Series(fac["factor"].to_numpy(), index=pd.MultiIndex.from_frame(fac[["symbol", "date"]]))
+    t = FT.build(pd.read_parquet(DERIVED / "nse_cash_eq.parquet"), pd.read_parquet(DERIVED / "nse_stock_futures.parquet"),
+                 fs, pd.read_parquet(DERIVED / "nse_ban.parquet"), data["factors"].RF, PL.hedge_market(data),
+                 sc["start"], sc["end"], sc["leg_fraction"], sc["min_signal_months"])
+    win = stock_window(cfg)
+    r, base = t["daily"]["F"].dropna(), t["monthly"]["F"]
+    W = light_weights(r, base, data["factors"].MF + data["factors"].RF, cfg, dm=False)
+    ret = PL.tier_returns("F", base, W, _from(cfg, win[0]), schedule, holdings=t["holdings"]["F"])
+    tab = RB.headline_metrics(ret, ["bsc_rv126"], win, reps)
+    tab.assign(variant="raw prices").rename_axis("strategy").reset_index().to_parquet(OUT / "stock_raw_zero_return.parquet")
 
 
 def stock_cap1(cfg: dict, schedule, reps: int) -> None:
@@ -417,6 +439,7 @@ def main(reps: int = 10000, only: set | None = None) -> None:
              ("stock tiers: margin", lambda: stock_margin(data, cfg, reps)),
              ("stock tiers: leg sizes", lambda: stock_construction(data, cfg, schedule, reps)),
              ("stock tiers: exposure cap 1", lambda: stock_cap1(cfg, schedule, reps)),
+             ("stock tiers: raw prices on zero-return days", lambda: stock_raw_zero_return(data, cfg, schedule, reps)),
              ("first-run construction", lambda: first_run(data, cfg, schedule, reps))]
     for name, fn in steps:
         if only and name not in only:

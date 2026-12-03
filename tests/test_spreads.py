@@ -74,3 +74,40 @@ def test_abdi_ranaldo_sets_negative_two_day_estimates_to_zero():
     df = pd.DataFrame({"date": days, "symbol": "A", "high": [101.0, 111.0], "low": [99.0, 109.0],
                        "close": [101.0, 110.0]})
     assert spreads.monthly_abdi_ranaldo(df, by=["symbol"]).iloc[0] == 0.0
+
+
+def _three_days():
+    # two two-day estimates in one month: one positive, one negative
+    days = pd.bdate_range("2020-01-01", periods=3)
+    return pd.DataFrame({"date": days, "symbol": "A", "high": [101.0, 111.0, 112.0], "low": [99.0, 109.0, 110.0],
+                         "close": [101.0, 109.0, 111.0]})
+
+
+def test_abdi_ranaldo_averaged_first_truncates_only_the_monthly_mean():
+    df = _three_days()
+    c = np.log(df["close"].to_numpy())
+    eta = 0.5 * (np.log(df["high"].to_numpy()) + np.log(df["low"].to_numpy()))
+    s2 = 4 * (c[:-1] - eta[:-1]) * (c[:-1] - eta[1:])
+    assert s2.min() < 0 < s2.max()
+    got = spreads.monthly_abdi_ranaldo(df, by=["symbol"], clip_two_day=False).iloc[0]
+    assert got == pytest.approx(np.sqrt(max(s2.mean(), 0.0)))
+    assert got <= spreads.monthly_abdi_ranaldo(df, by=["symbol"]).iloc[0]
+
+
+def test_corwin_schultz_averaged_first_is_never_above_the_clipped_version():
+    rng = np.random.default_rng(3)
+    n = 40
+    days = pd.bdate_range("2020-01-01", periods=n)
+    mid = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    df = pd.DataFrame({"date": days, "symbol": "A", "high": mid * 1.01, "low": mid * 0.99, "close": mid})
+    clipped = spreads.monthly(df, by=["symbol"])
+    averaged = spreads.monthly(df, by=["symbol"], clip_two_day=False)
+    assert (averaged <= clipped + 1e-12).all() and (averaged >= 0).all()
+
+
+def test_noise_simulation_recovers_a_spread_without_volatility_and_shows_the_clipping_bias():
+    calm = spreads.simulate_estimators(daily_vol=1e-6, spread=0.004, months=40, seed=1)
+    assert calm["ar_averaged"] == pytest.approx(0.004, rel=0.1)
+    noisy = spreads.simulate_estimators(daily_vol=0.02, spread=0.0, months=60, seed=1)
+    assert noisy["ar_clipped"] > noisy["ar_averaged"] >= 0.0
+    assert noisy["cs_clipped"] > noisy["cs_averaged"] >= 0.0

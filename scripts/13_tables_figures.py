@@ -54,7 +54,7 @@ def load_results(cfg: dict) -> dict:
                    ("target_cap", "rebalance_refit", "costs_turnover", "subperiods", "drift_headline",
                     "no_survivorship", "index_managed", "singh", "stock_dm_late", "stock_cost_stress",
                     "stock_value_weighted", "stock_margin", "first_run",
-                    "stock_construction", "stock_cap1") if (rb / f"{k}.parquet").exists()}
+                    "stock_construction", "stock_cap1", "stock_raw_zero_return") if (rb / f"{k}.parquet").exists()}
                   | {"drift": _json(rb / "drift.json"), "momentum_index": _json(rb / "momentum_index.json"),
                      "singh_states": _json(rb / "singh_states.json")},
     }
