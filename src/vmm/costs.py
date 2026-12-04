@@ -52,6 +52,12 @@ def cost_series(tier: str, scenario: str, months: pd.DatetimeIndex, scenarios: d
     return pd.Series([one_way_cost(tier, scenario, d, scenarios, schedule, combine) for d in trade], index=months)
 
 
+def with_measured_spread(statutory: pd.Series, half: pd.Series, fallback: pd.Series) -> pd.Series:
+    """Monthly one-way cost: the statutory charges plus the measured half-spread in months with a measurement, and
+    the fallback cost in months without one."""
+    return (statutory + half.reindex(statutory.index)).fillna(fallback.reindex(statutory.index))
+
+
 def roll_series(scenario: str, months: pd.DatetimeIndex, roll_scenarios: dict,
                 schedule: pd.DataFrame | None) -> pd.Series:
     """Cost per unit of futures notional rolled, never below the statutory futures charges at the roll date."""

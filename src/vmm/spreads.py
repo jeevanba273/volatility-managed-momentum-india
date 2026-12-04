@@ -102,3 +102,27 @@ def leg_half_spreads(weights: pd.DataFrame, monthly_spread: pd.Series) -> pd.Ser
         if prev in sp.index and len(names):
             out[t] = 0.5 * float(sp.loc[prev].reindex(names).median())
     return pd.Series(out, dtype=float)
+
+
+def intraday_abdi_ranaldo(bars: pd.DataFrame, start: str = "15:00", end: str = "15:30") -> float:
+    """Abdi and Ranaldo (2017) spread of one stock-day from its one-minute bars between `start` (inclusive) and
+    `end` (exclusive): 4 (c_t - eta_t)(c_t - eta_{t+1}) on consecutive bars inside the window, averaged before
+    the square root, a negative mean set to zero (proportional full spread, e.g. 0.0004). NaN without two bars."""
+    t = bars["date"].dt.strftime("%H:%M")
+    b = bars[(t >= start) & (t < end) & (bars["high"] > 0) & (bars["low"] > 0) & (bars["close"] > 0)]
+    if len(b) < 2:
+        return float("nan")
+    c = np.log(b["close"].to_numpy(dtype=float))
+    eta = 0.5 * (np.log(b["high"].to_numpy(dtype=float)) + np.log(b["low"].to_numpy(dtype=float)))
+    s2 = 4.0 * (c[:-1] - eta[:-1]) * (c[:-1] - eta[1:])
+    return float(np.sqrt(max(float(np.mean(s2)), 0.0)))
+
+
+def intraday_summary(bars: pd.DataFrame) -> dict:
+    """One stock-day's one-minute bars: the Abdi-Ranaldo spread in the settlement window 15:00-15:30 and over the
+    session from 09:30, and the number of bars and the volume traded in the settlement window."""
+    t = bars["date"].dt.strftime("%H:%M")
+    close = (t >= "15:00") & (t < "15:30")
+    return {"spread_close": intraday_abdi_ranaldo(bars, "15:00", "15:30"),
+            "spread_day": intraday_abdi_ranaldo(bars, "09:30", "15:30"),
+            "bars_close": int(close.sum()), "volume_close": float(bars.loc[close, "volume"].sum())}

@@ -93,17 +93,17 @@ def tier_returns(tier: str, base_m: pd.Series, W: pd.DataFrame, cfg: dict, sched
                  hedge_beta: pd.Series | None = None, scenario: str | None = None,
                  base_turnover: float | None = None, leg_returns: pd.DataFrame | None = None,
                  leg_weights: dict | None = None, holdings: dict | None = None,
-                 cost: pd.Series | None = None) -> pd.DataFrame:
+                 cost: pd.Series | None = None, roll: pd.Series | None = None) -> pd.DataFrame:
     """Columns '<strategy>|gross', '|net', '|w', '|traded' for every weight column, plus the combination.
     Stock-level tiers pass their `holdings`, from which trades are measured exactly. `cost` replaces the scenario's
-    one-way cost by a monthly series (for stress tests)."""
+    one-way cost by a monthly series (for stress tests), and `roll` the cost per unit of futures rolled."""
     scenario = scenario or cfg["costs"]["scenario"]
     tau = cfg["costs"]["base_turnover"] if base_turnover is None else base_turnover
     spread, hcost = cfg["strategy"]["rf_spread_ann"], cfg["costs"]["hedge_cost"]
     cols = {}
     cost_all = (_cost(tier, scenario, base_m.index, cfg, schedule) if cost is None  # depends on the month only
                 else cost.reindex(base_m.index))
-    roll_all = _roll(scenario, base_m.index, cfg, schedule)
+    roll_all = _roll(scenario, base_m.index, cfg, schedule) if roll is None else roll.reindex(base_m.index)
 
     def add(s: str, w: pd.Series) -> None:
         w = w.where(base_m.notna()).dropna()

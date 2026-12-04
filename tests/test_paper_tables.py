@@ -618,3 +618,65 @@ def test_power_table_reports_block_lengths_model_based_size_and_power(res):
 
 def test_p_values_below_the_printed_precision_are_shown_as_less_than_a_thousandth():
     assert PT.pval(0.0001) == "$<$0.001" and PT.pval(0.0049) == "0.005" and PT.pval(0.0005) == "0.001"
+
+
+def _measured():
+    years = {2011: 0.00036, 2012: 0.00026}
+    return {"futures": {"median_half_spread_by_year": years, "measured_by_year": {2011: 189, 2012: 265},
+                        "median_half_spread": {"month_end_15_00_15_30": 0.000225},
+                        "measured_at_least_10_bars_in_window": 454,
+                        "roll_median_half_spread_by_year": {2011: 0.0004, 2012: 0.0003},
+                        "roll_measured_by_year": {2011: 50, 2012: 60},
+                        "roll_median_half_spread_both_contracts": 0.00035, "roll_stock_days_both_contracts": 110,
+                        "same_stock_months_daily_estimators_median_half": {"cs_clipped": 0.0038, "cs_averaged": 0.0009,
+                                                                            "ar_clipped": 0.0059, "ar_averaged": 0.0},
+                        "same_stock_months_intraday_median_half": 0.00023,
+                        "requested_stock_days_all": 7980, "no_bars_all": 457, "no_bars_renamed_or_left": 322,
+                        "same_stock_days_cash": {"stock_days": 2000, "futures_median_half": 0.0002,
+                                                 "cash_median_half": 0.00024, "share_futures_wider": 0.38}},
+            "cash": {"median_half_spread_by_year_month_end_close": {2016: 0.0003}},
+            "quotes": {"day": "2026-12-04", "windows": {"futures": "15:00-15:30", "cash": "15:00-15:15"},
+                       "futures": {"instruments": 200, "median_quoted_half": 0.0003, "median_minute_bar_half": 0.00025,
+                                   "rank_correlation": 0.7},
+                       "cash": {"instruments": 190, "median_quoted_half": 0.0002, "median_minute_bar_half": 0.0002,
+                                "rank_correlation": 0.8}}}
+
+
+def test_measured_spreads_table_lists_each_year_and_the_quote_check(res):
+    res["measured_spreads"] = _measured()
+    tex = PT.build_all(res)["spreads"]
+    assert r"\label{tab:spreads}" in tex and tex.count(r"\begin{tabular}") == 1
+    rows = [l for l in tex.splitlines() if l.startswith("2011") or l.startswith("2012") or l.startswith("2016")]
+    assert len(rows) == 3 and "0.036" in rows[0] and "0.040" in rows[0] and "189" in rows[0]
+    assert rows[2].count("--") >= 2  # 2016: cash only
+    assert "4 December 2026" in tex and "15:00--15:15" in tex and "0.70" in tex
+    assert "457 of the 7{,}980" in tex and "5.7\\%" in tex and "70\\%" in tex
+    assert "long or short" in tex and "stocks bought" not in tex and "not comparable" in tex
+    assert not re.search(r"\b(nan|inf)\b", tex.lower())
+
+
+def test_measured_spreads_table_needs_the_measurements(res):
+    assert "spreads" not in PT.build_all(res)
+
+
+def test_rob_stock_describes_the_one_minute_futures_costs(res):
+    cs = res["robust"]["stock_cost_stress"]
+    base = cs[cs["costs"] == "statutory + CS half-spread"]
+    res["robust"]["stock_cost_stress"] = pd.concat(
+        [cs, base.assign(costs="statutory + intraday futures half-spread", median_one_way=0.0003)], ignore_index=True)
+    tex = PT.rob_stock(res)
+    assert sum(1 for l in tex.splitlines() if "one-minute futures (0.03)" in l) == 2
+    assert "one-minute bars" in tex and "before February 2011" in tex
+    assert "plus a measured half-spread" in tex and "measured high--low half-spread" not in tex
+
+
+def test_rob_stock_shows_the_minute_bar_costs_scaled_to_quoted_spreads(res):
+    cs = res["robust"]["stock_cost_stress"]
+    base = cs[cs["costs"] == "statutory + CS half-spread"]
+    res["robust"]["stock_cost_stress"] = pd.concat(
+        [cs, base.assign(costs="statutory + intraday futures half-spread", median_one_way=0.0003),
+         base.assign(costs="statutory + intraday futures half-spread, scaled to quotes", median_one_way=0.00045,
+                     quote_ratio=0.6118)], ignore_index=True)
+    tex = PT.rob_stock(res)
+    assert sum(1 for l in tex.splitlines() if "& quote-scaled (0.04)" in l) == 2
+    assert "divided by 0.61" in tex and "Quote-scaled: the one-minute half-spreads" in tex

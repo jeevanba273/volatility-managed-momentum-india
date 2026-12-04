@@ -988,12 +988,15 @@ def rob_singh(res: dict) -> str:
 def rob_stock(res: dict) -> str:
     """Tier F: costs from spread estimates, weights, leg sizes, raw prices, the exposure cap, margin and the ban."""
     rb = res["robust"]
-    rows = [_panel("Tier F, costs: statutory charges plus the measured high--low half-spread", 9)]
+    rows = [_panel("Tier F, costs: statutory charges plus a measured half-spread", 9)]
     for r in rb["stock_cost_stress"].itertuples():
         med = "" if _missing(r.median_one_way) else f" ({pct(r.median_one_way, 2)})"
         costs = {"statutory + CS half-spread": "CS clipped", "statutory + AR half-spread": "AR clipped",
                  "statutory + CS averaged half-spread": "CS averaged",
-                 "statutory + AR averaged half-spread": "AR averaged"}.get(r.costs, r.costs)
+                 "statutory + AR averaged half-spread": "AR averaged",
+                 "statutory + intraday futures half-spread": "one-minute futures",
+                 "statutory + intraday futures half-spread, scaled to quotes": "quote-scaled"
+                 }.get(r.costs, r.costs)
         rows.append(_row(["Tier F", STRAT_LABEL[r.strategy], f"{costs}{med}", *_hm_cells(r)]))
     rows.append(_panel("Tier F, legs weighted by traded value", 9))
     for r in rb["stock_value_weighted"].itertuples():
@@ -1024,6 +1027,20 @@ def rob_stock(res: dict) -> str:
                     f"held in cash for the rest of the month, as the exchange allows no new position in the next "
                     f"contract during a ban; this happens in {int(r0['closed']):,} of the {int(r0['held']):,} stock-months "
                     f"held in the rebuilt book, in {int(r0['months_with_closure'])} months.").replace(",", "{,}")
+    minute_note = ""
+    if (rb["stock_cost_stress"]["costs"] == "statutory + intraday futures half-spread").any():
+        minute_note = (" One-minute futures: the statutory charges plus the median half-spread of a sample of the "
+                       "stocks in the book, estimated from one-minute bars of their futures in the 15:00--15:30 "
+                       "settlement window on the formation day and, for the roll, of the expiring and the next "
+                       "contract on the roll day (Table~\\ref{tab:spreads}); months before February 2011, or with "
+                       "fewer than five stocks measured, keep the middle-scenario cost.")
+    scaled = rb["stock_cost_stress"][rb["stock_cost_stress"]["costs"]
+                                     == "statutory + intraday futures half-spread, scaled to quotes"]
+    if len(scaled) and "quote_ratio" in scaled.columns:
+        minute_note += (" Quote-scaled: the one-minute half-spreads divided by "
+                        f"{num(scaled['quote_ratio'].iloc[0], 2)}, the median ratio of the one-minute estimate to "
+                        "the quoted half-spread across the near-month stock futures on the day of the quote check "
+                        "(Table~\\ref{tab:spreads}).")
     header = _row(["Tier", "Strategy", "Variant", *HM_HEAD])
     note = ("Tier F, after costs. Costs: each month's one-way cost set to the statutory futures charges plus the "
             "median half-spread of the stocks traded, measured in the trading month on the near-month futures with "
@@ -1032,7 +1049,8 @@ def rob_stock(res: dict) -> str:
             "averaging (clipped) or averaged first and only a negative monthly mean set to zero (averaged); median "
             "one-way cost in brackets, per cent. For stocks as volatile as these, the clipped estimates are close to "
             "what the estimators report from noise alone when there is no spread "
-            "(Section~\\ref{sec:implementation}). Traded value: legs weighted by each stock's average daily traded "
+            "(Section~\\ref{sec:implementation})." + minute_note + " Traded value: legs weighted by each stock's "
+            "average daily traded "
             "value in the formation month. Other leg sizes: the top and bottom 20\\% or 40\\% of the universe "
             "instead of 30\\%. Raw prices, rebuilt: tier F rebuilt from the start with the raw price move kept on "
             "every demerger and rights ex-date (as if the value passed to shareholders were lost), which changes "
@@ -1123,7 +1141,75 @@ ROBUST_TABLES = {"rob_target_cap": rob_target_cap, "rob_rebalance_refit": rob_re
                  "rob_stock_other": rob_stock_other, "rob_subperiods_stock": rob_subperiods_stock}
 
 
+def spreads(res: dict) -> str:
+    """Half-spreads measured from one-minute bars in the settlement window, by year, and the check against quotes."""
+    ms = res["measured_spreads"]
+    fut, cash, quotes = ms["futures"], ms.get("cash", {}), ms.get("quotes", {})
+    by = lambda d, k: {int(y): v for y, v in (d.get(k) or {}).items()}  # noqa: E731
+    f_half, f_n = by(fut, "median_half_spread_by_year"), by(fut, "measured_by_year")
+    r_half, r_n = by(fut, "roll_median_half_spread_by_year"), by(fut, "roll_measured_by_year")
+    c_half = by(cash, "median_half_spread_by_year_month_end_close")
+    count = lambda n: "--" if n is None else num(n, 0)  # noqa: E731
+    rows = [_row([str(y), pct(f_half.get(y), 3), count(f_n.get(y)), pct(r_half.get(y), 3), count(r_n.get(y)),
+                  pct(c_half.get(y), 3)]) for y in sorted(set(f_half) | set(r_half) | set(c_half))]
+    n_all = next((v for k, v in fut.items() if k.startswith("measured_at_least")), None)
+    rows.append("\\addlinespace")
+    rows.append(_row(["All", pct((fut.get("median_half_spread") or {}).get("month_end_15_00_15_30"), 3),
+                      count(n_all), pct(fut.get("roll_median_half_spread_both_contracts"), 3),
+                      count(fut.get("roll_stock_days_both_contracts")),
+                      pct((cash.get("median_half_spread") or {}).get("month_end_15_00_15_30"), 3)]))
+    header = _row(["Year", "Futures, formation day", "Stock-days", "Futures, roll day", "Stock-days",
+                   "Cash, formation day"])
+    pair, daily = fut.get("same_stock_days_cash") or {}, fut.get("same_stock_months_daily_estimators_median_half") or {}
+    note = ("Median half-spread, per cent of the price, estimated with the Abdi and Ranaldo (2017) estimator from "
+            "consecutive one-minute bars in the 15:00--15:30 window in which the futures settlement price was set; a "
+            "stock-day counts when at least ten minutes trade. Futures, formation day: the near contract of a seeded "
+            "sample of up to 25 of the stocks in the book formed on each month-end, long or short (ICICI Direct "
+            "Breeze bars of expired contracts, which start in 2011). Futures, roll day: the average of the expiring "
+            "and the next contract's half-spreads for a sample of up to ten held stocks on the last trading day "
+            "before expiry. Cash, formation day: one-minute cash bars (Kite Connect) of all held stocks, from 2016; "
+            "as it covers other stocks and years, its overall median is not comparable with the futures columns.")
+    if fut.get("requested_stock_days_all"):
+        req, none = fut["requested_stock_days_all"], fut["no_bars_all"]
+        note += (f" Breeze returned no bars for {num(none, 0)} of the {num(req, 0)} stock-days requested "
+                 f"({pct(none / req, 1)}\\%), {pct(fut['no_bars_renamed_or_left'] / none, 0)}\\% of them in stocks "
+                 "that were renamed later or had left the derivatives segment by mid-2025; those days are not "
+                 "measured.")
+    if pair:
+        note += (f" On the {num(pair['stock_days'], 0)} formation stock-days measured in both markets the median "
+                 f"half-spread is {pct(pair['futures_median_half'], 3)}\\% in futures and "
+                 f"{pct(pair['cash_median_half'], 3)}\\% in cash, and the futures spread is the wider on "
+                 f"{pct(pair['share_futures_wider'], 0)}\\% of them.")
+    if daily:
+        note += (" For the same stock-months the daily-data estimators of the near futures give "
+                 f"{pct(daily.get('cs_clipped'), 2)}\\% (Corwin--Schultz, clipped), "
+                 f"{pct(daily.get('cs_averaged'), 2)}\\% (averaged), {pct(daily.get('ar_clipped'), 2)}\\% "
+                 f"(Abdi--Ranaldo, clipped) and {pct(daily.get('ar_averaged'), 2)}\\% (averaged), against "
+                 f"{pct(fut.get('same_stock_months_intraday_median_half'), 3)}\\% from one-minute bars.")
+    if quotes.get("futures") or quotes.get("cash"):
+        day = pd.Timestamp(quotes["day"])
+        parts = []
+        for m, label in (("futures", "near-month futures contracts"), ("cash", "stocks in the cash market")):
+            q = quotes.get(m)
+            if not q:
+                continue
+            w = quotes.get("windows", {}).get(m, "15:00-15:30").replace("-", "--", 1)
+            parts.append(f"for the {num(q['instruments'], 0)} {label} ({w}) a median quoted half-spread of "
+                         f"{pct(q['median_quoted_half'], 3)}\\% against {pct(q['median_minute_bar_half'], 3)}\\% "
+                         f"estimated from the same day's one-minute bars (rank correlation "
+                         f"{num(q['rank_correlation'], 2)})")
+        times = f" {num(quotes['snapshots'], 0)} times" if quotes.get("snapshots") else ""
+        note += (f" Check against quoted spreads: the best bid and ask of every live near-month contract and of its "
+                 f"stock were recorded{times} over the window on {day.day} {day:%B %Y}, giving "
+                 + ", and ".join(parts) + ". On that day the cash market of stocks with derivatives closed with an "
+                 "auction from 15:15, so cash is compared over 15:00--15:15.")
+    return wrap(rows, header, "lrrrrr", "Half-spreads measured from one-minute bars in the settlement window",
+                "spreads", note)
+
+
 def build_all(res: dict) -> dict[str, str]:
     out = {name: fn(res) for name, fn in MAIN_TABLES.items()}
     out |= {name: fn(res) for name, fn in ROBUST_TABLES.items()}
+    if res.get("measured_spreads"):
+        out["spreads"] = spreads(res)
     return out

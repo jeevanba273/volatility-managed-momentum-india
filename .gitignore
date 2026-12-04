@@ -16,3 +16,9 @@ paper/build.log
 paper/*.fls
 paper/*.fdb_latexmk
 data/derived/
+# request logs written by broker SDKs
+logs/
+
+# local secrets (never committed)
+.env
+.env.*

@@ -1,0 +1,31 @@
+\begin{table}[htbp]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Half-spreads measured from one-minute bars in the settlement window}\label{tab:spreads}
+\begin{threeparttable}
+\begin{tabular}{lrrrrr}
+\toprule
+Year & Futures, formation day & Stock-days & Futures, roll day & Stock-days & Cash, formation day \\
+\midrule
+2011 & 0.036 & 189 & 0.024 & 70 & -- \\
+2012 & 0.026 & 265 & 0.024 & 99 & -- \\
+2013 & 0.027 & 277 & 0.022 & 111 & -- \\
+2014 & 0.028 & 261 & 0.020 & 93 & -- \\
+2015 & 0.028 & 282 & 0.024 & 116 & -- \\
+2016 & 0.021 & 265 & 0.023 & 110 & 0.030 \\
+2017 & 0.020 & 286 & 0.020 & 116 & 0.028 \\
+2018 & 0.024 & 282 & 0.024 & 117 & 0.027 \\
+2019 & 0.021 & 294 & 0.014 & 119 & 0.028 \\
+2020 & 0.025 & 290 & 0.022 & 113 & 0.030 \\
+2021 & 0.019 & 297 & 0.017 & 109 & 0.023 \\
+2022 & 0.020 & 225 & 0.018 & 97 & 0.021 \\
+2023 & 0.021 & 274 & 0.015 & 99 & 0.021 \\
+2024 & 0.019 & 300 & 0.014 & 117 & 0.018 \\
+2025 & 0.019 & 275 & 0.016 & 119 & 0.015 \\
+\addlinespace
+All & 0.023 & 4{,}062 & 0.019 & 1{,}605 & 0.023 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Median half-spread, per cent of the price, estimated with the Abdi and Ranaldo (2017) estimator from consecutive one-minute bars in the 15:00--15:30 window in which the futures settlement price was set; a stock-day counts when at least ten minutes trade. Futures, formation day: the near contract of a seeded sample of up to 25 of the stocks in the book formed on each month-end, long or short (ICICI Direct Breeze bars of expired contracts, which start in 2011). Futures, roll day: the average of the expiring and the next contract's half-spreads for a sample of up to ten held stocks on the last trading day before expiry. Cash, formation day: one-minute cash bars (Kite Connect) of all held stocks, from 2016; as it covers other stocks and years, its overall median is not comparable with the futures columns. Breeze returned no bars for 457 of the 7{,}980 stock-days requested (5.7\%), 70\% of them in stocks that were renamed later or had left the derivatives segment by mid-2025; those days are not measured. On the 2{,}465 formation stock-days measured in both markets the median half-spread is 0.020\% in futures and 0.024\% in cash, and the futures spread is the wider on 38\% of them. For the same stock-months the daily-data estimators of the near futures give 0.37\% (Corwin--Schultz, clipped), 0.09\% (averaged), 0.57\% (Abdi--Ranaldo, clipped) and 0.00\% (averaged), against 0.023\% from one-minute bars. Check against quoted spreads: the best bid and ask of every live near-month contract and of its stock were recorded 1{,}635 times over the window on 4 December 2026, giving for the 218 near-month futures contracts (15:00--15:30) a median quoted half-spread of 0.036\% against 0.021\% estimated from the same day's one-minute bars (rank correlation 0.38), and for the 218 stocks in the cash market (15:00--15:15) a median quoted half-spread of 0.013\% against 0.014\% estimated from the same day's one-minute bars (rank correlation 0.28). On that day the cash market of stocks with derivatives closed with an auction from 15:15, so cash is compared over 15:00--15:15.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}

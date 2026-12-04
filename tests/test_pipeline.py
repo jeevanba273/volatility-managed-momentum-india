@@ -226,6 +226,23 @@ def test_tier_f_is_costed_from_its_holdings(cfg):
     assert np.allclose(out["bsc_rv126|traded"], tv["main"] + tv["roll"])
 
 
+def test_tier_f_roll_cost_can_be_set_month_by_month(cfg):
+    from vmm import portfolio as P
+    cfg = _stock_cfg(cfg)
+    idx = pd.date_range("1994-06-30", periods=200, freq="ME")
+    rng = np.random.default_rng(5)
+    base = pd.Series(rng.normal(0.01, 0.05, 200), index=idx)
+    W = pd.DataFrame({"unmanaged": 1.0, "bsc_rv126": rng.uniform(0.3, 1.9, 200)}, index=idx)
+    h = _stock_holdings(idx, rng)
+    roll = pd.Series(rng.uniform(0.0002, 0.0006, 200), index=idx)
+    out = PL.tier_returns("F", base, W, cfg, schedule=None, holdings=h, roll=roll)
+    w = out["bsc_rv126|w"]
+    tv = P.traded_value(w, "F", cfg["costs"]["base_turnover"], holdings=h)
+    g = P.managed_gross(base, w, cfg["strategy"]["rf_spread_ann"])
+    expected = P.managed_net(g, tv, 0.0012, cfg["costs"]["hedge_cost"], roll_cost=roll.reindex(w.index))
+    assert np.allclose(out["bsc_rv126|net"], expected)
+
+
 def test_stock_tiers_are_evaluated_from_their_own_start(cfg):
     cfg = _stock_cfg({**cfg, "sample": {"eval_start": "2005-01", "eval_end": "2014-12"}})
     data = _synthetic()

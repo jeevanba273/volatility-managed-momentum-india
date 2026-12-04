@@ -22,6 +22,8 @@ stage "06 stock-level panels, price-adjustment factors and the stock tiers" "$PY
 stage "07 forecasts, strategies and evaluation for every tier" "$PY" scripts/07_run_study.py
 stage "08 original-form replication" "$PY" scripts/08_replication.py
 stage "09 crash anatomy and India VIX" "$PY" scripts/09_crash_vix.py
+stage "09b cash spreads from one-minute bars (licensed; skipped without KITE_1M_DIR)" "$PY" scripts/09b_cash_intraday_spreads.py
+stage "09c futures spreads from one-minute bars (licensed; skipped without the Breeze bars)" "$PY" scripts/09c_futures_intraday_spreads.py
 stage "10 robustness checks" "$PY" scripts/10_robustness.py
 stage "11 check the adjusted stock returns against Yahoo Finance" "$PY" scripts/11_external_check.py
 stage "12 further inference from the saved returns" "$PY" scripts/12_inference_extra.py

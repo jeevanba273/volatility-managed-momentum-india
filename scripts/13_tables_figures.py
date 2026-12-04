@@ -66,6 +66,12 @@ def load_results(cfg: dict) -> dict:
                   | {"drift": _json(rb / "drift.json"), "momentum_index": _json(rb / "momentum_index.json"),
                      "singh_states": _json(rb / "singh_states.json")},
     }
+    nse = RES / "nse"  # spreads measured from licensed one-minute bars (stages 09b, 09c, 11f), when present
+    if (nse / "futures_intraday_spreads.json").exists():
+        res["measured_spreads"] = {"futures": _json(nse / "futures_intraday_spreads.json")}
+        for key, name in (("cash", "intraday_spreads.json"), ("quotes", "quote_check.json")):
+            if (nse / name).exists():
+                res["measured_spreads"][key] = _json(nse / name)
     acc = res["accuracy"]
     if "model" in acc.columns:
         res["accuracy"] = acc.set_index("model")

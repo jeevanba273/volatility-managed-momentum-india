@@ -111,3 +111,42 @@ def test_noise_simulation_recovers_a_spread_without_volatility_and_shows_the_cli
     noisy = spreads.simulate_estimators(daily_vol=0.02, spread=0.0, months=60, seed=1)
     assert noisy["ar_clipped"] > noisy["ar_averaged"] >= 0.0
     assert noisy["cs_clipped"] > noisy["cs_averaged"] >= 0.0
+
+
+def _bars(times, high, low, close):
+    idx = pd.to_datetime(["2020-03-31 " + t for t in times]).tz_localize("Asia/Kolkata")
+    return pd.DataFrame({"date": idx, "open": close, "high": high, "low": low, "close": close, "volume": 1})
+
+
+def test_intraday_abdi_ranaldo_uses_consecutive_bars_inside_the_window_only():
+    b = _bars(["14:59", "15:00", "15:01", "15:02"], [101.0, 100.2, 100.6, 100.4], [99.0, 99.8, 99.9, 99.7],
+              [100.0, 100.1, 100.0, 100.3])
+    c, eta = np.log(b["close"]), 0.5 * (np.log(b["high"]) + np.log(b["low"]))
+    s2 = [4 * (c[i] - eta[i]) * (c[i] - eta[i + 1]) for i in (1, 2)]  # pairs 15:00-15:01 and 15:01-15:02
+    assert spreads.intraday_abdi_ranaldo(b, "15:00", "15:30") == pytest.approx(np.sqrt(max(np.mean(s2), 0.0)))
+
+
+def test_intraday_abdi_ranaldo_recovers_a_known_spread_from_bid_ask_bounce():
+    rng = np.random.default_rng(3)
+    est = []
+    for _ in range(200):  # 200 stock-days of 30 one-minute bars, 20 trades a minute
+        mid = 100 * np.exp(np.cumsum(rng.normal(0, 0.0001, 600)))
+        px = mid * (1 + 0.0005 * rng.choice([-1, 1], 600))  # full spread 0.10%
+        m = px.reshape(30, 20)
+        times = [f"15:{i:02d}" for i in range(30)]
+        est.append(spreads.intraday_abdi_ranaldo(_bars(times, m.max(1), m.min(1), m[:, -1]), "15:00", "15:30"))
+    assert np.median(est) == pytest.approx(0.001, rel=0.35)
+
+
+def test_intraday_abdi_ranaldo_is_missing_without_two_bars_in_the_window():
+    b = _bars(["14:00", "15:00"], [101.0, 101.0], [99.0, 99.0], [100.0, 100.0])
+    assert np.isnan(spreads.intraday_abdi_ranaldo(b, "15:00", "15:30"))
+
+
+def test_intraday_summary_reports_the_close_window_the_whole_day_and_activity_at_the_close():
+    b = _bars(["10:00", "10:01", "15:00", "15:01", "15:02", "15:30"], [101.0, 100.5, 100.2, 100.6, 100.4, 100.3],
+              [99.0, 99.5, 99.8, 99.9, 99.7, 100.3], [100.0, 100.2, 100.1, 100.0, 100.3, 100.3])
+    out = spreads.intraday_summary(b)
+    assert out["spread_close"] == pytest.approx(spreads.intraday_abdi_ranaldo(b, "15:00", "15:30"))
+    assert out["spread_day"] == pytest.approx(spreads.intraday_abdi_ranaldo(b, "09:30", "15:30"))
+    assert out["bars_close"] == 3 and out["volume_close"] == 3

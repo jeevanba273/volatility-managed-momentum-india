@@ -53,11 +53,15 @@ bash scripts/run_all.sh
 | 07 | `07_run_study.py` | Forecasts, weights, returns and evaluation for every tier in `results/` and `results/eval/` |
 | 08 | `08_replication.py` | Original-form replication, `results/eval/replication.parquet` |
 | 09 | `09_crash_vix.py` | Crash anatomy and India VIX, `results/crash/` and `results/vix/` |
+| 09b | `09b_cash_intraday_spreads.py` | `results/nse/intraday_spreads.json`: Abdi-Ranaldo spreads of the held stocks from one-minute cash bars in the 15:00-15:30 settlement window, 2016-2025 (licensed Kite Connect bars in the folder named by `KITE_1M_DIR`; skipped without them) |
+| 09c | `09c_futures_intraday_spreads.py` | `results/nse/futures_intraday_spreads.json`, `futures_intraday_monthly.parquet`: the same from one-minute bars of the expired near-month futures of a sample of the stocks in the book formed at each month-end, long or short (and of the expiring and next contracts on roll days), from 2011 (licensed ICICI Direct Breeze bars in `data/raw/breeze/bars`, downloaded with `11d_breeze_download.py`; skipped without them) |
 | 10 | `10_robustness.py` | Robustness checks, `results/robust/`, including the futures tier with no roll for stocks in the ban period, the cash tiers with dividends and dearer borrowing, and the minimum capital for one contract per stock |
 | 11 | `11_external_check.py` | `results/nse/external_check.json`: adjusted stock returns compared with Yahoo Finance closes, and the futures-tier result recomputed with them |
 | 12 | `12_inference_extra.py` | `results/eval/inference_extra.json`, `size_study.json`, `mechanism.json`, `terciles.parquet`: Sharpe-ratio intervals, one-sided and basic bootstrap tests, the size of the tests under an imposed null with calibrated p-values, tests against the constant exposure, the gain over it split by leg, gain at optimal leverage, returns by forecast volatility |
 | 12b | `12b_test_power.py` | `results/eval/test_power.json`: one-sided tests with other block lengths, power by Sharpe-ratio gap, and the size of the tests in samples simulated from a GJR-GARCH(1,1)-t model |
 | 13 | `13_tables_figures.py` | LaTeX tables in `paper/tables/` and figures in `paper/figures/` |
+
+Stage 11f records the order book of every near-month stock future and its cash stock from Kite Connect's quote endpoint during the 15:00-15:30 window of one trading day and compares the quoted spreads with the spreads estimated from the same day's one-minute bars (`results/nse/quote_check.json`); on days of the 2026 closing auction the cash market is compared over 15:00-15:15 only. When that file exists, stage 10 adds a cost stress with the one-minute futures spreads scaled to the quotes. Stages 11c and 11d download licensed one-minute bars through a Kite Connect or an ICICI Direct Breeze account (credentials in the environment; not part of `run_all.sh`); the bars are not redistributed.
 
 Every number in the paper comes from these outputs. Stages depend on earlier ones: stage 10 and stage 11 read `results/nse/spreads_monthly.parquet` from stage 06, stage 11 caches the Yahoo Finance closes it downloads in `data/raw/yahoo_check/`, and stage 13 needs the output of the whole of stage 10 (not only of the steps chosen with `--only`). The configuration that fixes the sample, the headline specification and the cost scenarios is `configs/default.yaml`.
 
@@ -65,7 +69,7 @@ Every number in the paper comes from these outputs. Stages depend on earlier one
 
 - `src/vmm/data`: loaders for the IIMA files and market data; NSE bhavcopies (`nse.py`), symbol changes (`symbols.py`), corporate actions (`corpactions.py`), adjusted stock panels (`panel.py`) and the comparison with an independent price source (`external.py`).
 - `src/vmm/futures_tier.py`: the stock-level momentum tiers (universe, signal, legs, near-month futures with a roll before expiry, cash winners, hedge).
-- `src/vmm/spreads.py`: high-low spread estimates of the stocks the tiers trade.
+- `src/vmm/spreads.py`: high-low spread estimates of the stocks the tiers trade, from daily and from one-minute bars.
 - `src/vmm/benchmarks.py`: the market-state rule of Singh et al. (2022) on the same data.
 - `src/vmm/forecasters`: the variance forecasts (realised variance, EWMA, GJR-GARCH, HAR, semivariance HAR, LightGBM, Chronos-2).
 - `src/vmm/recipes.py`: the volatility-management rules (Barroso and Santa-Clara, Moreira and Muir, Wang and Yan, semi-volatility, Daniel and Moskowitz, Cederburg et al.), in real-time and original form.

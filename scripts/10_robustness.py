@@ -259,10 +259,15 @@ def stock_dm_late(cfg: dict, schedule, reps: int) -> None:
     pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_dm_late.parquet")
 
 
+MIN_MEASURED = 5  # sampled stocks with a one-minute spread estimate for a month's measured cost to be used
+
+
 def stock_cost_stress(cfg: dict, schedule, reps: int) -> None:
     """Tier F with the one-way cost set each month to the statutory futures charges plus the median half-spread of
     the stocks it trades, measured in the trading month on the near-month futures with the Corwin-Schultz or the
-    Abdi-Ranaldo high-low estimator."""
+    Abdi-Ranaldo high-low estimator; and, when stage 09c has run, measured from one-minute futures bars in the
+    settlement window on the formation day (and on the roll day for the roll), from 2011, with the scenario cost in
+    months without a measurement."""
     st = load_stock_tiers(DERIVED / "stock_tiers")
     w_f = st["holdings"]["F"]["weights"]
     sp_cs = pd.read_parquet(RES / "nse" / "spreads_monthly.parquet")["futures_near"].dropna()
@@ -280,19 +285,48 @@ def stock_cost_stress(cfg: dict, schedule, reps: int) -> None:
         return (stat + half).reindex(st["monthly"].index)
     W = pd.read_parquet(RES / "weights_F.parquet")[["unmanaged", "bsc_rv126"]]
     win = stock_window(cfg)
+    variants = [("scenario mid", None, None), ("statutory + CS half-spread", cost_from(sp_cs), None),
+                ("statutory + AR half-spread", cost_from(sp_ar), None),
+                ("statutory + CS averaged half-spread", cost_from(sp_cs_a), None),
+                ("statutory + AR averaged half-spread", cost_from(sp_ar_a), None)]
+    extra: dict = {}
+    measured = RES / "nse" / "futures_intraday_monthly.parquet"
+    if measured.exists():  # one-minute futures bars in the settlement window (stage 09c), from 2011
+        idx = st["monthly"].index
+        stat = pd.Series([C.statutory_one_way(schedule, t - pd.offsets.MonthEnd(1), "equity_futures")
+                          if schedule is not None else 0.0 for t in idx], index=idx)
+        scen = cfg["costs"]["scenario"]
+        m = pd.read_parquet(measured)
+        cost = C.with_measured_spread(stat, m.loc[m["n"] >= MIN_MEASURED, "median_half"],
+                                      PL._cost("F", scen, idx, cfg, schedule))
+        roll = None
+        rpath = RES / "nse" / "futures_intraday_roll_monthly.parquet"
+        if rpath.exists():  # roll days: average of the near and next contracts' half-spreads
+            r = pd.read_parquet(rpath)
+            roll = C.with_measured_spread(stat, r.loc[r["n"] >= MIN_MEASURED, "median_half"],
+                                          PL._roll(scen, idx, cfg, schedule))
+        variants.append(("statutory + intraday futures half-spread", cost, roll))
+        qpath = RES / "nse" / "quote_check.json"
+        if qpath.exists():  # the one-minute estimate set against quoted spreads on the day of the quote check
+            ratio = float(json.loads(qpath.read_text())["futures"]["median_ratio_minute_bar_to_quoted"])
+            scaled = C.with_measured_spread(stat, m.loc[m["n"] >= MIN_MEASURED, "median_half"] / ratio,
+                                            PL._cost("F", scen, idx, cfg, schedule))
+            sroll = None
+            if roll is not None:
+                sroll = C.with_measured_spread(stat, r.loc[r["n"] >= MIN_MEASURED, "median_half"] / ratio,
+                                               PL._roll(scen, idx, cfg, schedule))
+            variants.append(("statutory + intraday futures half-spread, scaled to quotes", scaled, sroll))
+            extra["statutory + intraday futures half-spread, scaled to quotes"] = {"quote_ratio": ratio}
     rows = []
-    for label, c in (("scenario mid", None), ("statutory + CS half-spread", cost_from(sp_cs)),
-                     ("statutory + AR half-spread", cost_from(sp_ar)),
-                     ("statutory + CS averaged half-spread", cost_from(sp_cs_a)),
-                     ("statutory + AR averaged half-spread", cost_from(sp_ar_a))):
+    for label, c, roll in variants:
         ret = PL.tier_returns("F", st["monthly"]["F"], W, _from(cfg, win[0]), schedule,
-                              holdings=st["holdings"]["F"], cost=c)
+                              holdings=st["holdings"]["F"], cost=c, roll=roll)
         tab = RB.headline_metrics(ret, ["bsc_rv126", "cowy"], win, reps)
         w_ = ret.loc[win[0]:win[1]]
         tab["breakeven"] = [P.breakeven_cost(w_["bsc_rv126|gross"], w_["unmanaged|gross"], w_["bsc_rv126|traded"],
                                              w_["unmanaged|traded"]), np.nan]
         rows.append(tab.assign(costs=label, median_one_way=float(c.loc[win[0]:win[1]].median())
-                               if c is not None else np.nan))
+                               if c is not None else np.nan, **extra.get(label, {})))
     pd.concat(rows).rename_axis("strategy").reset_index().to_parquet(OUT / "stock_cost_stress.parquet")
 
 

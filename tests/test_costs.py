@@ -94,3 +94,12 @@ def test_additive_costs_option():
     d = pd.Timestamp("2010-05-31")
     assert C.one_way_cost("tier1", "mid", d, scen, sched) == pytest.approx(0.003)
     assert C.one_way_cost("tier1", "mid", d, scen, sched, combine="add") == pytest.approx(0.004)
+
+
+def test_measured_cost_adds_the_half_spread_to_the_charges_and_falls_back_where_none_is_measured():
+    months = pd.date_range("2010-11-30", periods=3, freq="ME")
+    stat = pd.Series([0.0001, 0.0001, 0.0002], index=months)
+    half = pd.Series([0.0003, 0.0004], index=months[1:])  # nothing measured in the first month
+    fallback = pd.Series(0.001, index=months)
+    out = C.with_measured_spread(stat, half, fallback)
+    assert out.tolist() == pytest.approx([0.001, 0.0004, 0.0006])
